@@ -407,6 +407,8 @@
       const region = findRegion(city ? t.replace(city.n, " ") : t); if (region) { S.region = region.id; S.where = S.where || "region"; }
       const snap = JSON.stringify([S.who, S.use, S.level, S.where, S.likes, S.age, S.region, [...new Set(S.interest)].join()]);
       readSlots(t, raw);
+      if (S.catPref === "guias") { if (S.who === "regalo") S.likes = S.likes || "campo"; else if (S.who === "yo") S.use = S.use || "campo"; }
+      if (S.catPref === "mesa") { if (S.who === "regalo") S.likes = S.likes || "casa"; else if (S.who === "yo") S.use = S.use || "casa"; }
       const changed = snap !== JSON.stringify([S.who, S.use, S.level, S.where, S.likes, S.age, S.region, [...new Set(S.interest)].join()]);
       const emp = feel(t); if (emp) S._emp = emp;
       S._cityNew = city && city.c !== prevCity ? city.c : null; // ciudad mencionada por primera vez: se reconoce siempre
@@ -449,6 +451,16 @@
         S.lastQ = null; return out;
       }
       const gA = () => ask(nextQ() || (S.recommended ? "city" : "who"));
+      if (prevQ === "kind" || /^(guias de campo|libros de fotografia|libros de mesa)$/.test(tiny)) {
+        const kind = /guia|campo/.test(tiny) ? "guias" : /fotograf|mesa|libros? (bonito|de regalo|grande)|fotos/.test(tiny) ? "mesa" : /binocular|optica|prismatic/.test(tiny) ? "optica" : /nino|nina|cartilla|colorear|peque|infantil|hijo|hija/.test(tiny) ? "ninos" : null;
+        if (kind) {
+          S.catPref = kind;
+          if (kind === "guias") { const a = ask("who"); out.push({ text: `¡Buena elección! 🐦 Nuestras guías te ayudan a identificar cada ave que ves, con ilustraciones y mapas.\n${a.q}`, chips: a.chips.slice(0, 2).concat(["Para estudiar/enseñar"]) }); return out; }
+          if (kind === "mesa") { const a = ask("who"); out.push({ text: `¡Qué lindo! 📚 Son libros de gran formato y pasta dura, para disfrutar en casa o regalar.\n${a.q}`, chips: a.chips.slice(0, 2) }); return out; }
+          if (kind === "optica") { S.who = S.who || "yo"; S.use = "campo"; S.interest.push("binos"); const a = ask("level"); out.push({ text: `¡Genial! 🔭 Unos buenos binoculares cambian por completo la experiencia de ver aves.\n${a.q}`, chips: a.chips }); return out; }
+          if (kind === "ninos") { S.who = "nino"; S.kidsHome = true; const a = ask("age"); out.push({ text: `¡Qué bonito! 🖍️ Tenemos cartillas para colorear y binoculares a su medida.\n${a.q}`, chips: a.chips }); return out; }
+        }
+      }
       /* 1b2. quien NO conoce la marca: responder lo que pregunta y validar su necesidad con una pregunta */
       const resume = () => { if (prevQ === "closing" && S.product && byH[S.product]) return { q: `Y retomando: ${low(closeQ())}`, chips: close(byH[S.product]) }; if (prevQ && Q[prevQ] && prevQ !== "who") { const a = ask(prevQ); return { q: `Y retomando: ${low(a.q)}`, chips: a.chips }; } return null; };
       const need = () => resume() || (S.who ? gA() : { q: "¿Te gustan las aves o buscas algo especial?", chips: ["Me gustan las aves", "Busco un regalo", "Solo estoy mirando"] });
@@ -898,7 +910,10 @@
         out.push({ text: `${T1(cur)} · ${price(cur)}${g ? ` + ${g} de obsequio 🎁` : ""}, ${ship()}.\n${why ? why.q : closeQ()}`, products: [cur], chips: why ? why.chips : close(cur) });
         return out;
       }
-      if (I.compare.test(t) && !prods[0]) { const a = ask(nextQ() || "who"); out.push({ text: `¡Te ayudo! Más que la “mejor”, buscamos la indicada para ti. ${a.q}`, chips: a.chips }); return out; }
+      if (I.compare.test(t) && !prods[0]) {
+        if (!S.catPref && !S.recommended) { S.lastQ = "kind"; out.push({ text: `¡Con mucho gusto${nm()}! 😊 Me encanta ayudarte a encontrar el indicado. En Ensifera tenemos guías de campo, libros de fotografía, binoculares y cartillas para niños 🐦\n¿Qué tipo de producto te llama más?`, chips: ["Guías de campo", "Libros de fotografía", "Binoculares", "Para niños"] }); return out; }
+        const a = ask(nextQ() || "who"); out.push({ text: `¡Te ayudo! Más que la “mejor”, buscamos la indicada para ti. ${a.q}`, chips: a.chips }); return out;
+      }
       if (budget) {
         S.budget = budget;
         // con el presupuesto se propone algo concreto que SÍ alcance (lo mejor dentro del monto)
