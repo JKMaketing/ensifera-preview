@@ -236,6 +236,8 @@
 
   /* ---------------- SIMULADOR DE PAUTA ---------------- */
   const ADS = [
+    // Anuncio real activo (vista previa de Meta): saludo automático + preguntas sugeridas
+    { id: "guia", img: "assets/img/p/guia-de-campo-aves-de-colombia-0.webp", product: "guia-de-campo-aves-de-colombia", copy: "La guía que no puede faltar en tu salida de pajareo: ≈2.100 especies, +5.000 ilustraciones y ~2.000 mapas. 🐦", auto: "¡Hola! La Guía de Campo de las Aves de Colombia está en promoción por $199.800 (antes $219.800), con envío gratis a ciudades principales. ¿En qué ciudad te encuentras?", ice: ["Quiero comprar la guía", "¿El envío es gratis a mi ciudad?", "¿Qué medios de pago manejan?"] },
     { id: "mamiferos", img: "assets/img/ui/ad-mamiferos.webp", product: "guia-ilustrada-de-los-mamiferos-de-colombia", copy: "El jaguar, el tapir y el oso de anteojos comparten territorio en Colombia. Y por fin hay una guía colombiana para conocerlos a todos. 🐆", greet: "¡Hola! Quiero más información sobre la Guía de Mamíferos 🐆" },
     { id: "aves", img: "assets/img/ui/ad-aveshermosas.webp", product: "libros-las-aves-mas-hermosas-de-colombia", copy: "Algunas salas tienen cuadros. Las mejores tienen ~1.000 fotografías de las aves más hermosas de Colombia. ✨", greet: "Quiero el libro de las Aves más hermosas" },
     { id: "mariposas", img: "assets/img/ui/ad-mariposas.webp", product: "libros-mariposas-andinas-de-colombia", copy: "Colombia es el país N.º 1 en mariposas del mundo. Este libro te lleva a conocerlas en gran formato. 🦋", greet: "Hola, quiero info del libro de mariposas 🦋" },
@@ -282,7 +284,7 @@
     const a = ADS[adSel];
     $("#ctwaBtn").onclick = async () => {
       if (simEngine) return;
-      simEngine = window.ENSI_ENGINE({ channel: "whatsapp", ad: a.product }); // el referral del anuncio trae el producto
+      simEngine = window.ENSI_ENGINE({ channel: "whatsapp", ad: a.product, adGreeting: !!a.auto }); // el referral del anuncio trae el producto
       $("#simIn").disabled = false; $("#simForm button").disabled = false; $("#waStatus").textContent = "en línea";
       const ctwa = "ctwa_" + Math.random().toString(36).slice(2, 10);
       localStorage.setItem("ens_source_v1", JSON.stringify({ channel: "Click to WhatsApp", utm_source: "instagram", utm_medium: "paid_social", utm_campaign: "WPP/ENS/EDIT", utm_content: `Anuncio ${a.id}`, fbclid: "", ctwa_clid: ctwa, landing: "whatsapp", at: Date.now() }));
@@ -291,7 +293,13 @@
       T.ev("ctwa_click", { ad: a.id, ctwa_clid: ctwa });
       simLog(`Clic en <b>Enviar mensaje</b> · se abre WhatsApp con el mensaje del anuncio prellenado · ctwa_clid <code>${ctwa}</code>`, "ad");
       simLog("Lead creado en el CRM con campaña, anuncio y producto de interés");
-      await simBot(a.greet);
+      if (a.auto) {
+        // Meta muestra el saludo automático del anuncio y las preguntas sugeridas; el cliente toca una o escribe
+        const chat = $("#simChat"), tm = new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
+        chat.insertAdjacentHTML("beforeend", `<div class="wb in"><span class="tpl">Anuncio · saludo automático</span>${md(a.auto)}<time>${tm}</time></div>`);
+        $("#simQuick").innerHTML = a.ice.map((c) => `<button>${esc(c)}</button>`).join("");
+        simLog("El cliente ve el saludo automático y las preguntas sugeridas del anuncio. Ensi responde según lo que toque, sin repetir el precio.", "ad");
+      } else await simBot(a.greet);
       $("#simIn").focus();
     };
     $("#webBtn").onclick = () => {

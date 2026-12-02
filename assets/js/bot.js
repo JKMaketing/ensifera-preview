@@ -99,7 +99,13 @@
      ======================================================================= */
   function createEngine(opts = {}) {
     const channel = opts.channel || "web"; // web | whatsapp
-    const S = Object.assign({ who: null, use: null, level: null, where: null, likes: null, age: null, interest: [], product: null, name: null, city: null, budget: null, turns: 0, used: {}, objections: [], phoneAsked: false, phone: null, lastQ: null, recommended: null, pendingCombo: null, felt: {}, storyUsed: {}, faqSeen: [], offered: [], rel: null, adProduct: opts.ad || null }, opts.state || {});
+    const S = Object.assign({ who: null, use: null, level: null, where: null, likes: null, age: null, interest: [], product: null, name: null, city: null, budget: null, turns: 0, used: {}, objections: [], phoneAsked: false, phone: null, lastQ: null, recommended: null, pendingCombo: null, felt: {}, storyUsed: {}, faqSeen: [], offered: [], rel: null, adProduct: opts.ad || null, greeted: false }, opts.state || {});
+    /* Tipo de entrada: "organic" (llega solo: web directa o WhatsApp sin anuncio) o "ad"
+       (Click to WhatsApp o web desde pauta). Orgánico → saludo cordial completo siempre;
+       pauta → saludo breve y respuesta directa a la pregunta del anuncio.
+       adGreeting = Meta ya envió el "saludo automático" del anuncio (precio + "¿en qué ciudad?"). */
+    S.entry = S.entry || opts.entry || (opts.ad ? "ad" : "organic");
+    if (opts.adGreeting && !S.adIntro) { S.adIntro = true; S.lastQ = "city"; if (opts.ad) S.product = opts.ad; }
     const pick = (key, arr) => { const u = (S.used[key] = S.used[key] || 0); S.used[key]++; return arr[u % arr.length]; };
     const nm = () => (S.name ? `, ${S.name}` : "");
     const P = window.POLICY;
@@ -115,6 +121,8 @@
     const closeQ = () => (channel === "web" ? "¿Te la agrego al carrito?" : "¿Te envío el link de pago?");
     const ACC = { papa: "papá", mama: "mamá" };
     const low = (q) => q.replace(/^(¿?)(.)/, (m, a, b) => a + b.toLowerCase());
+    /** Saludo espejo: si el cliente dice "buenas tardes", respondemos igual. */
+    const hello = (t) => (/buenos dias|buen dia/.test(t || "") ? "¡Buenos días" : /buenas tardes/.test(t || "") ? "¡Buenas tardes" : /buenas noches/.test(t || "") ? "¡Buenas noches" : /^buenas/.test(t || "") ? "¡Buenas" : "¡Hola");
     /** Une dos textos en una burbuja si quedan cortos; si no, devuelve dos burbujas. */
     function two(a, b, extra = {}) {
       if (!b) return [{ text: a, ...extra }];
@@ -308,21 +316,28 @@
       out.push({ text: `¿Te mando esto por WhatsApp con fotos y el link${nm()}? 📲`, chips: ["Te dejo mi número", "Sigamos aquí"] });
     }
 
-    function welcome(ctx = {}) {
+    /** Saludo de apertura. Orgánico: bienvenida cordial completa. Pauta: breve y al grano. */
+    function welcome(ctx = {}, t = "") {
+      S.greeted = true;
+      const ad = S.entry === "ad" || (ctx && ctx.paid);
+      const hi = hello(t);
+      const intro = channel === "whatsapp" ? `${hi}! 😊 Gracias por escribir a Ensifera Editores, soy Ensi 🐦` : `${hi}! 👋 Qué gusto tenerte en Ensifera Editores. Soy Ensi 🐦 y te ayudo a elegir.`;
       if (ctx.product && byH[ctx.product]) {
         const p = byH[ctx.product]; S.product = p.handle;
         if (p.cat === "mesa") S.use = S.use || "casa"; if (p.cat === "ninos") S.who = "nino";
-        return [{ text: `¡Hola! Soy Ensi 🐦 de Ensifera.\n${pick("w_p", ["¿Miras " + T1(p) + " para ti o para regalar?", "¿Qué te llamó la atención de " + T1(p) + "?"])}`, chips: ["Es para mí", "Es un regalo", "¿Cuánto vale con envío?"] }];
+        S.lastQ = "who";
+        if (ad) { const g = gift(p); return [{ text: `${hi}! 👋 Qué bueno que llegaste. ${T1(p)} está hoy en ${price(p)}${g ? " + obsequio 🎁" : ""}, con ${ship()}.\n¿Es para ti o para regalar?`, chips: ["Es para mí", "Es un regalo", "Lo quiero ya"] }]; }
+        return [{ text: `${intro}\n${pick("w_p", ["¿Miras " + T1(p) + " para ti o para regalar?", "¿Qué te llamó la atención de " + T1(p) + "?"])}`, chips: ["Es para mí", "Es un regalo", "¿Cuánto vale con envío?"] }];
       }
       if (ctx.persona) {
         const map = { campo: ["yo", "campo"], regalo: ["regalo", null], decorar: ["yo", "casa"], ninos: ["nino", null], ciencia: ["ciencia", "estudio"] }[ctx.persona] || [];
         S.who = map[0]; S.use = map[1] || S.use;
         const a = ask(nextQ());
-        return [{ text: `¡Hola! Soy Ensi 🐦 Te ayudo a acertar. ${a ? a.q : ""}`, chips: a ? a.chips : [] }];
+        return [{ text: `${intro}\n${a ? a.q : ""}`, chips: a ? a.chips : [] }];
       }
-      if (ctx === "binoculares") { S.who = "yo"; S.use = "campo"; S.interest.push("binos"); const a = ask("level"); return [{ text: `¡Hola! Soy Ensi 🔭 Elegir binoculares es fácil. ${a.q}`, chips: a.chips }]; }
+      if (ctx === "binoculares") { S.who = "yo"; S.use = "campo"; S.interest.push("binos"); const a = ask("level"); return [{ text: `${hi}! 👋 Soy Ensi 🔭 Elegir binoculares es más fácil de lo que parece.\n${a.q}`, chips: a.chips }]; }
       const a = ask("who");
-      return [{ text: channel === "whatsapp" ? `¡Hola! 👋 Soy Ensi, de Ensifera Editores 🐦\n${a.q}` : `¡Hola! Soy Ensi 🐦 de Ensifera.\n${a.q}`, chips: a.chips }];
+      return [{ text: `${intro}\n${channel === "whatsapp" ? "Cuéntame, ¿buscas algo para ti o para regalar?" : "¿Lo buscas para ti o para regalar?"}`, chips: a.chips }];
     }
 
     function reply(raw) {
@@ -379,9 +394,15 @@
          (respuesta directa) + UNA pregunta para entender para quién es. */
       const strong = /(deseo adquirir|quiero adquirir|quiero comprar|deseo comprar|me interesa comprar|me (lo|la) llevo|lo quiero ya|la quiero ya|quiero pedir(lo|la)?)/.test(t);
       const soft = /(quiero|me interesa|info|informacion|mas detalles|vi (el|su|este|un|una) (anuncio|video|post|publicacion|reel)|precio|cuanto|disponible|tienen|hay )/.test(t);
-      if ((S.turns === 1 || (S.ctwaPending && prods[0])) && !strong && (soft || prods[0] || I.greet.test(t)) && (channel === "whatsapp" || S.adProduct)) {
+      if ((S.turns === 1 || (S.ctwaPending && prods[0])) && !strong && (soft || prods[0] || I.greet.test(t)) && S.entry === "ad" && !(S.adIntro && !prods[0] && !/(info|informacion|detalles|me interesa)/.test(t))) {
         S.ctwaPending = false;
-        const hi = S.turns === 1 ? `¡Hola${nm()}! 👋 Soy Ensi, de Ensifera Editores 🐦` : "¡Buenísima elección! 🙌";
+        const hi = S.turns === 1 ? `${hello(t)}${nm()}! 👋 Soy Ensi, de Ensifera Editores 🐦` : "¡Buenísima elección! 🙌";
+        if (S.adIntro && cur) {
+          // el saludo automático del anuncio ya dio precio y envío: no lo repetimos, vamos al grano
+          S.userProduct = cur.handle; const g = gift(cur); const a = ask("who");
+          out.push({ text: `${hello(t)}! 😊 Con gusto. ${T1(cur)}: ${short(cur)}${g ? `, y va con ${g} de obsequio 🎁` : "."}\n${a.q}`, products: [cur], chips: [a.chips[0], a.chips[1], "Lo quiero ya"] });
+          return out;
+        }
         if (!cur) {
           out.push({ text: `${hi}\n¿Qué libro viste en el anuncio? 😊`, chips: ["Guía de campo de las aves", "Las Aves más Hermosas", "Guía de mamíferos"] });
           S.lastQ = "who"; S.ctwaPending = true; return out;
@@ -401,14 +422,22 @@
       if ((strong || /(la quiero|lo quiero|quiero (el|la) (libro|guia))/.test(t)) && cur) {
         const g = gift(cur);
         S.recommended = cur.handle; S.lastQ = S.city ? "closing" : "city";
-        const b2 = S.city ? `${Ship()} 🚚\n${channel === "web" ? "¿Te llevo al pago?" : "¿Te envío el link de pago?"}` : `Envío gratis a ciudades principales 🚚\n¿A qué ciudad te la enviamos? Te la separo de una vez 😊`;
-        out.push(...two(`${S.turns === 1 ? "¡Hola! 👋 " : ""}¡Excelente elección${nm()}! 🙌 ${T1(cur)} · ${price(cur)}${g ? ` + ${g} de obsequio 🎁` : ""}`, b2, { products: [cur], chips: S.city ? close(cur) : Q.city.chips, action: channel === "web" ? { type: "add", handle: cur.handle } : undefined }));
+        const b2 = S.city ? `${Ship()} 🚚\n${channel === "web" ? "¿Te llevo al pago?" : "¿Te envío el link de pago?"}` : `${S.adIntro ? "" : "Envío gratis a ciudades principales 🚚\n"}¿A qué ciudad te la enviamos? Te la separo de una vez 😊`;
+        const b1 = S.adIntro && S.turns === 1
+          ? `¡Qué buena elección${nm()}! 🙌 ${T1(cur)} te queda con el precio de promoción${g ? ` y ${g} de obsequio 🎁` : ""}.`
+          : `¡Excelente elección${nm()}! 🙌 ${T1(cur)} · ${price(cur)}${g ? ` + ${g} de obsequio 🎁` : ""}`;
+        out.push(...two(b1, b2, { products: [cur], chips: S.city ? close(cur) : Q.city.chips, action: channel === "web" ? { type: "add", handle: cur.handle } : undefined }));
         return out;
       }
       if (/(que|cual) edicion|ultima edicion|edicion (es|3|tres|nueva)|version mas reciente/.test(t)) {
         const g = byH["guia-de-campo-aves-de-colombia"]; S.product = S.product || g.handle;
         out.push(answerThenProbe(`Es la más reciente: taxonomía eBird/Clements 2022 y QR con recursos en línea. En inglés va por la 4.ª edición.`, [g]));
         return out;
+      }
+      /* 2c. cliente orgánico que pide "información" sin decir qué busca: orientar con calidez */
+      if (S.entry !== "ad" && !prods[0] && !cur && /(info|informacion|catalogo|que (libros|productos) (tienen|manejan|venden)|que venden|que tienen)/.test(t)) {
+        out.push({ text: `¡Con mucho gusto! Tenemos guías de campo, libros de colección y cartillas para niños 📚\n¿Qué estás buscando?`, chips: ["Guías de campo", "Libros para regalar", "Para niños"] });
+        S.lastQ = "who"; return out;
       }
       /* 2. acciones de compra */
       if (/te dejo mi numero|mi numero es|mi whatsapp/.test(t)) { out.push({ text: `¡Perfecto! Escríbelo aquí (10 dígitos, ej. 300 123 4567) 📲` }); return out; }
@@ -585,7 +614,10 @@
       if (k && (S.who || S.use || S.likes || S.level)) { const a = ask(k); out.push({ text: `${pick("ack", ["¡Entiendo!", "¡Perfecto!", "¡Qué bien!", "Listo."])} ${a.q}`, chips: a.chips }); return out; }
 
       /* 7. cortesía y cierre de conversaciones que se apagan */
-      if (I.greet.test(t)) { out.push(...welcome()); return out; }
+      if (I.greet.test(t)) {
+        if (S.greeted) { const a = ask(nextQ() || "who"); out.push({ text: `${hello(t)}! 😊 ¿En qué te puedo ayudar? ${a.q}`, chips: a.chips }); return out; }
+        out.push(...welcome({}, t)); return out;
+      }
       if (nameM && S.name) { const a = ask(nextQ() || "who"); out.push({ text: `¡Mucho gusto, ${S.name}! ${a.q}`, chips: a.chips }); return out; }
       if (I.no.test(t)) { out.push({ text: `¡Sin problema! ¿Te ayudo con envíos, pagos o comparar?`, chips: ["Envíos", "Pagos", "Comparar"] }); return out; }
       const a = ask(nextQ() || "who");
@@ -603,6 +635,21 @@
         else m.text = e + " " + m.text.replace(/^(¡(Entiendo|Perfecto|Qué bien|Listo|Claro|Excelente elección)[^!]*!|Listo\.|Te entiendo[^.]*\.)\s*/, "");
       }
       S._emp = null;
+      // Cordialidad: el primer mensaje SIEMPRE saluda. Orgánico → saludo completo con presentación;
+      // pauta → saludo breve y directo (el cliente ya sabe a quién le escribe).
+      if (!S.greeted && out[0] && S.lang !== "en") {
+        const m = out[0], tn = norm(r);
+        if (!/^(¡?hola|¡buen|¡buenas|hi\b)/i.test(m.text)) {
+          if (S.entry === "ad") m.text = `${hello(tn)}${nm()}! 😊 ${m.text}`;
+          else {
+            const g = `${hello(tn)}${nm()}! 😊 Gracias por escribir${channel === "whatsapp" ? " a Ensifera Editores" : "nos"}, soy Ensi 🐦`;
+            if ((g + m.text).length <= 230) m.text = `${g}\n${m.text}`;
+            else if (out.length === 1) out.unshift({ text: g });        // saludo en su propia burbuja
+            else m.text = `${hello(tn)}${nm()}! 😊 ${m.text}`;          // ya hay 2 burbujas: saludo breve
+          }
+        }
+      }
+      S.greeted = true;
       return out.map((m) => ((m.text = m.text.replace(/\n{2,}/g, "\n")), m));
     }
     return { reply: replyAll, welcome, state: S, channel };
@@ -626,7 +673,10 @@
     </section>`;
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
-  const engine = createEngine({ channel: "web", state: JSON.parse(sessionStorage.getItem("ens_bot_state") || "null") || {} });
+  // Web desde pauta (fbclid/UTM pagada) → saludo directo; directo/orgánico → bienvenida cordial.
+  const src = (window.ENS_TRACK && window.ENS_TRACK.source) || {};
+  const paid = !!(src.fbclid || /paid|cpc|ads/.test(src.utm_medium || ""));
+  const engine = createEngine({ channel: "web", entry: paid ? "ad" : "organic", state: JSON.parse(sessionStorage.getItem("ens_bot_state") || "null") || {} });
   let log = JSON.parse(sessionStorage.getItem("ens_chat_v1") || "[]");
   let ctx = {}, opened = false, started = false;
   const md = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])).replace(/~~(.+?)~~/g, "<s>$1</s>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
