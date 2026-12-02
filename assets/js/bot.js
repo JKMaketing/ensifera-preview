@@ -337,6 +337,7 @@
       }
       if (ctx === "binoculares") { S.who = "yo"; S.use = "campo"; S.interest.push("binos"); const a = ask("level"); return [{ text: `${hi}! 👋 Soy Ensi 🔭 Elegir binoculares es más fácil de lo que parece.\n${a.q}`, chips: a.chips }]; }
       const a = ask("who");
+      if (ad) return [{ text: `${hi}! 👋 Qué bueno que llegaste. Te ayudo a encontrar el ideal 🐦\n¿Es para ti o para regalar?`, chips: a.chips }];
       return [{ text: `${intro}\n${channel === "whatsapp" ? "Cuéntame, ¿buscas algo para ti o para regalar?" : "¿Lo buscas para ti o para regalar?"}`, chips: a.chips }];
     }
 
@@ -735,6 +736,8 @@
     if (typeof c === "string" && c.startsWith("product:")) ctx.product = c.slice(8);
     else if (c && window.PERSONAS.some((p) => p.id === c)) ctx.persona = c;
     else if (c === "binoculares") ctx = "binoculares";
+    // abrir desde la burbuja estando en una ficha: Ensi ya sabe qué producto mira
+    if (!c && typeof ctx === "object" && !ctx.product) { const m = location.hash.match(/^#\/p\/([^/?]+)/); if (m && byH[m[1]]) ctx.product = m[1]; }
     if (!opened) {
       opened = true;
       if (log.length) log.forEach((m) => renderMsg(m, false));
