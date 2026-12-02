@@ -41,7 +41,7 @@
     field: /\b(pajarear|pajareo|avistamiento|identificar|campo|salida|birding|birdwatch|observar aves|aviturismo|mochila)\b/,
     science: /\b(biolog|estudiante|docente|profesor|investig|tesis|monitoreo|ecolog|universidad)\b/,
     binos: /\b(binocular|binoculares|prismatico|vortex|bushnell|aumento|10x42|8x42|optica|telescopio|camara trampa)\b/,
-    compare: /\b(diferencia|cual es mejor|comparar|vs|versus|cual me recomiendas|cual elijo|no se cual)\b/,
+    compare: /\b(diferencia|cual es mejor|comparar|vs|versus|cual me recomiendas|cual elijo|no se cual|ayudame a elegir|ayuda para elegir|recomiendame|que me recomiendas)\b/,
     thanks: /\b(gracias|muy amable|super|perfecto|genial|excelente|chevere|bacano)\b/,
     greet: /^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|ola|saludos|que tal|buen dia)\b/,
     yes: /^(si|sii|claro|dale|ok|listo|de una|bueno|va|perfecto|me parece)\b/,
@@ -321,13 +321,16 @@
       S.greeted = true;
       const ad = S.entry === "ad" || (ctx && ctx.paid);
       const hi = hello(t);
-      const intro = channel === "whatsapp" ? `${hi}! 😊 Gracias por escribir a Ensifera Editores, soy Ensi 🐦` : `${hi}! 👋 Qué gusto tenerte en Ensifera Editores. Soy Ensi 🐦 y te ayudo a elegir.`;
+      const intro = channel === "whatsapp" ? `${hi}! 😊 Gracias por escribir a Ensifera Editores, soy Ensi 🐦` : `${hi}! 👋 Te damos la bienvenida a Ensifera Editores. Soy Ensi 🐦 y estoy aquí para resolver tus dudas.`;
+      const help = "¿Cómo puedo ayudarte hoy?";
       if (ctx.product && byH[ctx.product]) {
         const p = byH[ctx.product]; S.product = p.handle;
         if (p.cat === "mesa") S.use = S.use || "casa"; if (p.cat === "ninos") S.who = "nino";
         S.lastQ = "who";
         if (ad) { const g = gift(p); return [{ text: `${hi}! 👋 Qué bueno que llegaste. ${T1(p)} está hoy en ${price(p)}${g ? " + obsequio 🎁" : ""}, con ${ship()}.\n¿Es para ti o para regalar?`, chips: ["Es para mí", "Es un regalo", "Lo quiero ya"] }]; }
-        return [{ text: `${intro}\n${pick("w_p", ["¿Miras " + T1(p) + " para ti o para regalar?", "¿Qué te llamó la atención de " + T1(p) + "?"])}`, chips: ["Es para mí", "Es un regalo", "¿Cuánto vale con envío?"] }];
+        // orgánico: bienvenida abierta que invita a preguntar (sin interrogar todavía)
+        S.lastQ = null;
+        return [{ text: `${intro}\n${help}`, chips: ["¿Cuánto vale con envío?", "¿Cómo es por dentro?", "Ayúdame a elegir"] }];
       }
       if (ctx.persona) {
         const map = { campo: ["yo", "campo"], regalo: ["regalo", null], decorar: ["yo", "casa"], ninos: ["nino", null], ciencia: ["ciencia", "estudio"] }[ctx.persona] || [];
@@ -338,7 +341,8 @@
       if (ctx === "binoculares") { S.who = "yo"; S.use = "campo"; S.interest.push("binos"); const a = ask("level"); return [{ text: `${hi}! 👋 Soy Ensi 🔭 Elegir binoculares es más fácil de lo que parece.\n${a.q}`, chips: a.chips }]; }
       const a = ask("who");
       if (ad) return [{ text: `${hi}! 👋 Qué bueno que llegaste. Te ayudo a encontrar el ideal 🐦\n¿Es para ti o para regalar?`, chips: a.chips }];
-      return [{ text: `${intro}\n${channel === "whatsapp" ? "Cuéntame, ¿buscas algo para ti o para regalar?" : "¿Lo buscas para ti o para regalar?"}`, chips: a.chips }];
+      S.lastQ = null;
+      return [{ text: `${intro}\n${help}`, chips: ["Busco un regalo", "Envíos y pagos", "Ayúdame a elegir"] }];
     }
 
     function reply(raw) {
@@ -559,7 +563,7 @@
       if (I.english.test(t)) { const f = byH["guia-field-guide-to-the-birds-of-colombia"]; S.product = f.handle; out.push({ text: `¡Sí! La **Field Guide to the Birds of Colombia** · ${fmt(f.price)}, la misma guía en inglés.\n¿Es para ti o para un visitante?`, products: [f], chips: ["Para mí", "Para un visitante"] }); S.lastQ = "who"; return out; }
       if (I.invoice.test(t)) { out.push({ text: `Sí, factura electrónica a persona o empresa (NIT) 🧾 ¿Es para empresa?`, chips: ["Sí, para empresa", "No, personal"] }); return out; }
       if (I.store.test(t) && !I.shipping.test(t)) { out.push({ text: `${(B.store.list || [B.store.label]).map((x) => "📍 " + x).join("\n")}\n🕗 ${B.hours}\n¿En qué ciudad estás? Si no te queda cerca, te lo enviamos 🚚`, chips: ["Bogotá", "Cali", "Otra ciudad"] }); S.lastQ = "city"; return out; }
-      if (I.shipping.test(t) || (city && prevQ === "city")) {
+      if ((I.shipping.test(t) && !(I.price.test(t) && cur)) || (city && prevQ === "city")) {
         if (!S.city) { out.push({ text: `¡Enviamos a todo el país, gratis a ciudades principales! 🚚 ¿A qué ciudad sería?`, chips: Q.city.chips }); S.lastQ = "city"; return out; }
         const info = `${Ship()} 🚚`; S.lastQ = "closing";
         if (cur && S.recommended) { out.push({ text: `${info}\n${closeQ()}`, products: [cur], chips: close(cur) }); return out; }
@@ -578,7 +582,7 @@
       if (I.price.test(t) && !cur && /(guia|guias|aves|libro|libros|mamifer)/.test(t)) { S.product = /mamifer/.test(t) ? "guia-ilustrada-de-los-mamiferos-de-colombia" : "guia-de-campo-aves-de-colombia"; return reply(raw); }
       if (I.price.test(t) && cur) {
         const g = gift(cur);
-        const why = S.recommended ? "" : ask(nextQ() || "city");
+        const why = S.recommended && S.city ? "" : ask(I.shipping.test(t) && !S.city ? "city" : (nextQ() || "city"));
         out.push({ text: `${T1(cur)} · ${price(cur)}${g ? ` + ${g} de obsequio 🎁` : ""}, ${ship()}.\n${why ? why.q : closeQ()}`, products: [cur], chips: why ? why.chips : close(cur) });
         return out;
       }
