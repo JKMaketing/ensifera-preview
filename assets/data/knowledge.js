@@ -14,7 +14,7 @@ window.BRAND = {
     label: "Ensifera Nature · Centro de Cali (Valle del Cauca)",
     mapsQuery: "Ensifera Nature Cali",
   },
-  hours: "Lun a Vie 8:00–18:00 · Sáb y Dom 8:00–14:00",
+  hours: "Lun a Vie 8:00–18:00 · Sáb 8:00–12:30 · Dom y festivos: Ensi",   // real (mensaje automático de MBS)
   google: { rating: 4.9, count: 18, place: "Ensifera Nature" },
   claims: [
     { n: 35000, suffix: "+", label: "ejemplares vendidos de la Guía de campo" },
@@ -40,6 +40,7 @@ window.POLICY = {
     { id: "wompi", label: "Tarjeta crédito / débito", sub: "Visa · Mastercard · Amex · Diners", icon: "card" },
     { id: "pse", label: "PSE", sub: "Débito desde tu banco", icon: "bank" },
     { id: "nequi", label: "Nequi / Bancolombia", sub: "Paga desde tu app", icon: "phone" },
+    { id: "transfer", label: "Transferencia Bancolombia o Llave (Bre-B)", sub: "Lo que hoy usan los asesores · confirmación automática", icon: "bank" },
     { id: "addi", label: "Paga a cuotas con Addi", sub: "Hasta 3 cuotas sin interés*", icon: "split", confirm: true },
     { id: "cod", label: "Pago contra entrega", sub: "Efectivo al recibir · ciudades principales", icon: "cash", confirm: true },
   ],
@@ -176,3 +177,32 @@ window.BASELINE = {
   agents: ["Yuli P.", "Sergio Q.", "Laura L.", "Carolina G.", "Juliana S.", "Sede Cali", "Sede Medellín", "Sede Bogotá"],
   convRate: [0.037, 0.0476, 0.0435, 0.0244],
 };
+
+/* ===== Aprendido de la bandeja real de Meta Business Suite (dic-2026) =====
+   Guiones que hoy usan los asesores (Yuli, Sergio, equipo Mullan) y que Ensi replica. */
+window.PROMOS = {   // confirm:true — precios de promo que los asesores ofrecen por WhatsApp
+  "guia-de-campo-aves-de-colombia": { price: 199800, compare: 219800 },
+};
+window.GIFTS = {    // real: obsequios que mencionan los asesores
+  "guia-de-campo-aves-de-colombia": "Forro, postal y una cartilla de colorear regional a tu elección",
+  "guia-field-guide-to-the-birds-of-colombia": "Forro, postal y una cartilla de colorear regional a tu elección",
+  "guia-ilustrada-de-los-mamiferos-de-colombia": "Forro protector, postal y cartilla de colorear de mamíferos",
+};
+window.GIFT_CARTILLAS = ["Antioquia", "Cundinamarca", "Eje Cafetero", "Caribe", "Pacífico", "Amazonía", "Orinoquía", "Valle del Cauca", "Nariño"];
+window.ADVISOR_INSIGHTS = {
+  source: "Bandeja de Meta Business Suite de Ensifera Editores (Instagram + WhatsApp), leída el 1-dic-2026",
+  scripts: [
+    "Ficha corta con emojis: 📘 producto + 3 datos · 💰 precio (antes) · 🎁 obsequio · 🚚 envío gratis · ¿Desde qué ciudad nos escribes? 😊",
+    "Cierre: “¿Te envío los datos para pagar y separamos tu guía hoy? 😊”",
+    "Datos de envío que piden: nombre completo, cédula, ciudad, dirección con barrio y referencias, celular y correo",
+    "Objeción frecuente: “¿La Guía de Colombia trae todas las especies de la de los Andes?” → Sí, trae las aves de todo el país",
+    "Seguimiento manual con etiquetas: “seguimiento”, “Pendiente pago”, “Pago Realizado”",
+  ],
+  frictions: [
+    "Una pregunta del sábado en la tarde se respondió el lunes en la mañana (~41 h); en ese lapso se perdió el impulso",
+    "Mismo mensaje promocional enviado dos veces por asesores distintos al mismo cliente",
+    "Pago por transferencia + pantallazo del comprobante: paso manual y lento",
+    "Fuera de horario solo hay respuesta automática que remite a ensifera.co, sin asesorar",
+  ],
+};
+for (const [h, pr] of Object.entries(window.PROMOS)) { const p = (window.CATALOG || []).find((x) => x.handle === h); if (p) { p.compare = pr.compare; p.price = pr.price; } }

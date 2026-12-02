@@ -70,7 +70,7 @@
       <div class="body"><span class="type">${TYPE_LABEL[p.cat] || p.type}</span>
         <h3><a href="#/p/${p.handle}">${esc(p.title)}</a></h3>
         ${o.why ? `<p class="why">${esc(o.why)}</p>` : ""}
-        <div class="foot"><div><div class="price">${fmt(p.price)}</div><div class="ship-mini">Envío incluido*</div></div>
+        <div class="foot"><div><div class="price">${fmt(p.price)}${p.compare ? `<s>${fmt(p.compare)}</s>` : ""}</div><div class="ship-mini">Envío incluido*</div></div>
         <button class="add" data-add="${p.handle}" aria-label="Agregar ${esc(p.title)} al carrito">${icon("plus")}</button></div>
       </div></article>`;
   }
@@ -194,7 +194,7 @@
         <div class="story-steps">
           <div class="step"><span class="eyebrow on-dark">Por dentro de la guía</span><div class="num">2.100</div><h3>especies de aves, en una sola guía</h3><p>La Guía de campo de las Aves de Colombia reúne en 528 páginas lo que necesitas para reconocer las especies del país, saber dónde están y entender cómo viven.</p></div>
           <div class="step"><div class="num">5.000+</div><h3>ilustraciones a mano de Miles McMullan</h3><p>Machos, hembras, juveniles y aves en vuelo. Siluetas de referencia e índices rápidos por familia para identificar en segundos, aun sin señal.</p></div>
-          <div class="step"><div class="num">~2.000</div><h3>mapas de distribución + taxonomía eBird</h3><p>Nombres en español, inglés y científico con taxonomía eBird/Clements (oct. 2022) y códigos QR con recursos digitales. Tu lista de eBird y tu guía, hablando el mismo idioma.</p><p><a class="btn btn-leaf" href="#/p/guia-de-campo-aves-de-colombia">Quiero la guía · ${fmt(219800)}</a></p></div>
+          <div class="step"><div class="num">~2.000</div><h3>mapas de distribución + taxonomía eBird</h3><p>Nombres en español, inglés y científico con taxonomía eBird/Clements (oct. 2022) y códigos QR con recursos digitales. Tu lista de eBird y tu guía, hablando el mismo idioma.</p><p><a class="btn btn-leaf" href="#/p/guia-de-campo-aves-de-colombia">Quiero la guía · ${fmt(byH["guia-de-campo-aves-de-colombia"].price)}</a></p></div>
         </div>
       </div>
     </section>
@@ -345,6 +345,7 @@
           <div class="rating"><span class="stars">★★★★★</span> <a href="#/" data-scroll="reviews">Tienda 4,9 en Google (${B.google.count})</a></div>
           <div class="price-row"><span class="price">${fmt(p.price)}</span>${p.compare ? `<s>${fmt(p.compare)}</s>` : ""}</div>
           <div class="cuotas">o 3 cuotas de <b>${fmt(cuota)}</b> sin interés <span class="flag">CONFIRMAR</span></div>
+          ${window.GIFTS[p.handle] ? `<div class="award" style="margin-top:14px;background:#EEF7F0;border-color:#CFE6D5;color:var(--pine)">🎁 <span><b>De obsequio:</b> ${esc(window.GIFTS[p.handle])}</span></div>` : ""}
           <p class="hook">${esc(hook(p))}</p>
           ${kb.award ? `<div class="award">🏆 ${esc(kb.award)}</div>` : ""}
           <ul class="bullets">${bullets(p).map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
@@ -474,6 +475,7 @@
           ${field("notes", "Indicaciones para el mensajero", { req: false, type: "textarea", val: s.notes, ph: "Portería, horario de recepción, punto de referencia…" })}
           <div class="addr-preview" id="addrPrev"></div>
         </div></div>
+        ${cart.some((l) => window.GIFTS[l.h]) ? `<div class="fg" style="margin:6px 0 4px">${field("giftCart", "🎁 Elige tu cartilla de obsequio", { type: "select", options: (cart.some((l) => l.h === "guia-ilustrada-de-los-mamiferos-de-colombia") && !cart.some((l) => /aves-de-colombia|field-guide/.test(l.h)) ? ["Mamíferos de Colombia"] : window.GIFT_CARTILLAS).map((c) => `<option ${s.giftCart === c ? "selected" : ""}>${c}</option>`).join("") })}</div>` : ""}
         <label class="toggle-row"><input type="checkbox" id="gift" ${s.gift ? "checked" : ""}> ${icon("gift")} Es un regalo: empaque especial, tarjeta y sin precio en el paquete <span class="flag">CONFIRMAR</span></label>
         <div class="reveal-box fg ${s.gift ? "on" : ""}" id="giftBox">${field("giftTo", "¿Para quién es?", { span: "s3", req: false, val: s.giftTo, ph: "Nombre de quien recibe" })}${field("giftMsg", "Mensaje en la tarjeta", { span: "s3", req: false, val: s.giftMsg, ph: "¡Feliz cumpleaños, pajarero!" })}</div>
         <label class="toggle-row"><input type="checkbox" id="inv" ${s.inv ? "checked" : ""}> Necesito factura electrónica a nombre de empresa (NIT)</label>
@@ -533,6 +535,7 @@
     $("#via").addEventListener("change", (e) => { s.via = e.target.value; saveCo(); prev(); });
     const tog = (cb, box, key) => $(cb).addEventListener("change", (e) => { s[key] = e.target.checked; $(box).classList.toggle("on", s[key]); saveCo(); });
     tog("#gift", "#giftBox", "gift"); tog("#inv", "#invBox", "inv");
+    $("#giftCart") && (s.giftCart = s.giftCart || $("#giftCart").value, $("#giftCart").addEventListener("change", (e) => { s.giftCart = e.target.value; saveCo(); }));
     ["giftTo", "giftMsg", "invName", "invNit", "invMail"].forEach((id) => $("#" + id).addEventListener("input", (e) => { s[id] = e.target.value; saveCo(); }));
     $("#back2").onclick = () => { co.step = 1; saveCo(); renderStep(); };
     $("#next2").onclick = () => {
@@ -581,6 +584,7 @@
       pse: `<label class="f"><span style="font-size:.8rem;font-weight:700">Tu banco</span><select>${["Bancolombia", "Banco de Bogotá", "Davivienda", "BBVA", "Banco de Occidente", "Nu", "Nequi"].map((b) => `<option>${b}</option>`).join("")}</select></label><div class="gw-note">Serías redirigido al portal de tu banco (simulado).</div>`,
       nequi: `<div class="gw-note">Te llegaría una notificación push a la app Nequi del ${esc(co.c.phone)} para aprobar el pago (simulado).</div>`,
       addi: `<div class="gw-note">Addi validaría tu cupo en segundos y dividiría el pago en cuotas (simulado).</div>`,
+      transfer: `<div class="gw-note">Se muestran los datos de la cuenta empresarial y una Llave Bre-B. <b>Mejora propuesta:</b> en vez de mandar pantallazo, el pago se concilia automáticamente y el pedido pasa a “Pago realizado” en el CRM.</div>`,
       cod: `<div class="gw-note">Pagas en efectivo al recibir. Te confirmaremos por WhatsApp antes de despachar.</div>`,
     }[m.id];
     modal(`<div class="gw-h"><span>${icon("lock")} Pasarela segura · <b>DEMO</b></span><button class="icon-btn" style="color:#fff;width:34px;height:34px" data-close-modal aria-label="Cerrar">${icon("x")}</button></div>
@@ -625,7 +629,7 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px" class="ty-grid">
         <div class="panel"><h3>Resumen</h3>${o.items.map((l) => `<div class="sum-row" style="margin-top:8px"><span>${l.q}× ${esc(byH[l.h].title)}</span></div>`).join("")}
           <div class="sum-row total" style="margin-top:10px"><span>Total pagado</span><span>${fmt(o.totals.total)}</span></div>
-          <p style="font-size:.86rem;color:var(--ink-2)">${icon("pin")} ${esc(addr)}<br>${icon("truck")} Llega en ${esc(o.totals.eta)}</p></div>
+          ${o.ship.giftCart ? `<p style="font-size:.86rem;color:var(--pine);margin:8px 0 0">🎁 Obsequio incluido: forro, postal y cartilla ${esc(o.ship.giftCart)}</p>` : ""}<p style="font-size:.86rem;color:var(--ink-2)">${icon("pin")} ${esc(addr)}<br>${icon("truck")} Llega en ${esc(o.totals.eta)}</p></div>
         <div><p style="font-size:.8rem;font-weight:700;color:var(--muted);margin:0 0 8px">ASÍ TE LLEGA LA CONFIRMACIÓN AL WHATSAPP</p>
           <div class="wa-preview"><div class="bubble in">¡Hola ${esc(o.contact.fname)}! 🐦 Soy Ensi de Ensifera.
 Recibimos tu pedido <b>${esc(o.id)}</b> por <b>${fmt(o.totals.total)}</b>.
@@ -686,6 +690,7 @@ Te avisaremos por aquí cuando salga con su número de guía. ¿Alguna duda? Res
     ["pay", "Medios de pago", "¿Qué pasarela usan hoy en Shopify (Wompi, Mercado Pago, ePayco)? ¿Activamos Addi (cuotas) y contra entrega?"],
     ["gift", "Empaque de regalo", "¿Ofrecemos empaque + tarjeta sin costo? Clave en temporada de Navidad."],
     ["pickup", "Recoger en tienda", "¿Activamos recogida en Ensifera Nature (Cali)? ¿Otras sedes: Palmira, Bogotá, Medellín?"],
+    ["promo", "Precio de promoción y obsequios", "Tomados de la bandeja real: Guía de campo a $199.800 (antes $219.800) con forro, postal y cartilla regional. ¿Sigue vigente? Hoy ensifera.co muestra $219.800."],
     ["stock", "Inventario y precios", "Precios y disponibilidad tomados de ensifera.co hoy. ¿Algún producto agotado o por descontinuar?"],
     ["reviews", "Reseñas de Google", "Usamos las de Ensifera Nature (4,9★). ¿Hay perfil de Google de la editorial con reseñas de libros?"],
     ["bot", "Tono y respuestas del asistente Ensi", "Revisen 5 conversaciones con el bot: ¿hablan como sus mejores asesores? Marquen frases a cambiar."],

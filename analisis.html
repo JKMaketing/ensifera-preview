@@ -77,6 +77,23 @@
       <ul><li>✅ Ensi valida, reencuadra el valor y ofrece cuotas, contra entrega y combo.</li><li>✅ Si se va, el CRM lo recupera con la secuencia A (7 toques en 30 días).</li><li>⚠️ <b>Dudó:</b> pedir cédula. Ahora se explica: “la pide la transportadora”.</li><li>❌ <b>Le faltó:</b> un precio especial para docentes o colegios (decisión comercial).</li></ul></div>
   </div>
 
+  <h2>2b · Lo que aprendí leyendo la bandeja real de Meta Business Suite</h2>
+  <p>Leí las conversaciones recientes de Instagram y WhatsApp en Meta Business Suite (1-dic-2026), solo lectura y sin copiar datos personales. Esto cambió el preview:</p>
+  <div class="persona-walk">
+    <div class="pw"><h3>Lo que los asesores hacen bien → Ensi lo replica</h3><ul>
+      <li>Ficha corta con emojis: 📘 producto · 💰 precio (antes) · 🎁 obsequio · 🚚 envío gratis · “¿Desde qué ciudad nos escribes? 😊”</li>
+      <li>Obsequio real: forro, postal y cartilla regional a elección (o de mamíferos). <b>Ahora aparece en la ficha y se elige en el checkout.</b></li>
+      <li>Cierre: “¿Te envío los datos para pagar y separamos tu guía hoy?”</li>
+      <li>Objeción real resuelta por Ensi: “¿la Guía de Colombia trae las especies de la de los Andes?” → sí, todo el país.</li></ul></div>
+    <div class="pw"><h3>Dónde se pierde la venta</h3><ul>
+      <li>Una pregunta del sábado en la tarde se respondió el lunes (~41 h). <b>Ensi responde en segundos, también domingos y festivos.</b></li>
+      <li>El mismo mensaje promocional enviado dos veces por asesores distintos. <b>El CRM asigna un solo dueño por lead.</b></li>
+      <li>Pago por transferencia + pantallazo. <b>Se agregó Transferencia/Llave al checkout y se propone conciliación automática.</b></li>
+      <li>Fuera de horario solo hay un mensaje automático que manda a ensifera.co.</li></ul></div>
+    <div class="pw" style="border:2px solid var(--red)"><h3>⚠️ Alerta urgente</h3><p style="font-size:.88rem;margin:0">Meta muestra el aviso <b>“Pago requerido: los anuncios de tu cuenta publicitaria se pausaron porque no pudimos procesar tu último pago”</b>. Sin pauta activa no entran conversaciones nuevas. Hay que actualizar el método de pago en Meta antes de cualquier otra mejora.</p></div>
+  </div>
+  <p style="font-size:.85rem;color:var(--muted)">Diferencias a confirmar: los asesores ofrecen la Guía de campo a $199.800 (antes $219.800) y ensifera.co muestra $219.800; el horario real es L–V 8–18 y sábados 8–12:30 (domingos y festivos sin atención). El preview ya usa la información de la bandeja.</p>
+
   <h2>3 · Calificación por criterio</h2>
   <div class="card" style="background:#fff;border-radius:20px;padding:22px;box-shadow:var(--sh)">
     <div id="scores"></div>
@@ -92,7 +109,7 @@
       <li><b>Reseñas de los libros, no solo de la tienda.</b> Las 18 de Google son de Ensifera Nature (tours y local). → <i>Ensifera + secuencia C:</i> pedir reseña a cada comprador al día 3 y activar reseñas por producto en Shopify (Judge.me o similar).</li>
       <li><b>Fotos y video del libro en uso dentro de la ficha</b> (sala, mochila, manos pasando páginas). Hoy las fichas tienen portada e interiores. → <i>Ensifera:</i> sesión de fotos real; la política de marca no permite IA para esto.</li>
       <li><b>Políticas confirmadas:</b> qué cuenta como “ciudad principal”, recargo del resto, tiempos, contra entrega, cuotas, descuento de combo y empaque de regalo. → <i>Ensifera</i> (panel “Revisión Ensifera” de la tienda).</li>
-      <li><b>Número real de WhatsApp y entrenamiento de Ensi con chats reales.</b> No pude entrar a la bandeja de Meta Business Suite porque no había sesión iniciada en el navegador. Ensi está construido con las fichas, el manual, el plan de marketing, las objeciones documentadas y los reportes. → <i>Ensifera + JK:</i> exportar 100–200 conversaciones de Mercately/MBS para afinar tono y respuestas.</li>
+      <li><b>Número real de WhatsApp.</b> → <i>Ensifera.</i> Ensi ya se entrenó con la bandeja real de Meta Business Suite (ver sección 2b); para producción conviene exportar 100–200 conversaciones completas de Mercately y medir respuestas.</li>
       <li><b>Ensi de este preview es determinístico</b> (≈35 intenciones y objeciones). Si le escribes algo fuera de guion, pide más detalle o pasa a un asesor. → <i>Producción:</i> modo IA con Claude ya previsto en el código (<code>ENSI_LLM_ENDPOINT</code>) y prompt de sistema en <code>docs/</code>.</li>
       <li><b>SEO:</b> el preview es una sola página con rutas #. En Shopify cada ficha se renderiza en el servidor (Liquid), así que no hay pérdida de SEO al implementarlo.</li>
       <li><b>Exit-intent en celular:</b> solo se activa en escritorio. En móvil la recuperación depende del WhatsApp del paso 1 y de Ensi.</li>

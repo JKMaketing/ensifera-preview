@@ -69,7 +69,8 @@
     return null;
   }
   function findCity(t) {
-    const list = CITIES().filter((o) => o.n.length > 3 && new RegExp("\\b" + o.n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(t));
+    const REG = new Set(["los andes", "andes", "caribe", "amazonas", "pacifico", "orinoquia", "la montana"]);
+    const list = CITIES().filter((o) => o.n.length > 3 && !REG.has(o.n) && new RegExp("\\b" + o.n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(t));
     return list.sort((a, b) => b.n.length - a.n.length)[0] || null;
   }
   function parseBudget(t) {
@@ -88,7 +89,8 @@
     const S = Object.assign({ persona: null, product: null, name: null, city: null, budget: null, turns: 0, used: {}, objections: [], phoneAsked: false, phone: null }, opts.state || {});
     const pick = (key, arr) => { const u = (S.used[key] = S.used[key] || 0); S.used[key]++; return arr[u % arr.length]; };
     const nm = () => (S.name ? `, ${S.name}` : "");
-    const P1 = (p) => p && `**${p.title}** · ${fmt(p.price)}`;
+    const P1 = (p) => p && `**${p.title}** · ${fmt(p.price)}${p.compare ? ` (antes ${fmt(p.compare)})` : ""}`;
+    const giftL = (p) => (p && window.GIFTS && window.GIFTS[p.handle] ? `\n🎁 De obsequio: ${window.GIFTS[p.handle].toLowerCase()}.` : "");
     const shipLine = () => (S.city ? (isMain(S.city) ? `A **${S.city}** el envío va incluido y llega en ${P.etaMain}.` : `A **${S.city}** el envío cuesta ${fmt(P.otherCityFee)} y llega en ${P.etaOther}.`) : `El envío va incluido a las ciudades principales.`);
     const ctaChips = (p) => (channel === "web" ? ["Agregar al carrito", "Ir a pagar", "Tengo otra duda"] : ["Quiero el link de pago", "Pago contra entrega", "Tengo otra duda"]);
     const personaPicks = (id) => (window.PERSONAS.find((x) => x.id === id) || window.PERSONAS[0]).picks.map((h) => byH[h]);
@@ -218,13 +220,18 @@
         return out;
       }
       if (has(t, I.payment)) {
-        out.push({ text: `Puedes pagar como te quede más cómodo 💳\n• Tarjeta crédito/débito\n• PSE\n• Nequi / Bancolombia\n• **A cuotas con Addi**\n• **Contra entrega** en ciudades principales\nTodo por pasarela segura. ¿Con cuál te gustaría?`, chips: ["Contra entrega", "A cuotas", "Tarjeta o PSE"] });
+        out.push({ text: `Puedes pagar como te quede más cómodo 💳\n• Tarjeta crédito/débito\n• PSE\n• Nequi / Bancolombia\n• Transferencia Bancolombia o **Llave (Bre-B)**\n• **A cuotas con Addi**\n• **Contra entrega** en ciudades principales\nTodo por pasarela segura. ¿Con cuál te gustaría?`, chips: ["Contra entrega", "A cuotas", "Tarjeta o PSE"] });
         return out;
       }
       if (has(t, I.binos)) {
         S.persona = S.persona || "campo";
         const lst = /nino|nina|hijo|hija/.test(t) ? ["binoculares-aurosports-10x25"] : /mejorar|profesional|mejor|vortex/.test(t) ? ["binoculares-vortex-optics-triumph-hd-10-42", "binoculares-vortex-diamondback-hd-8-42"] : ["binoculares-megrezo-10-42", "binoculares-vortex-optics-triumph-hd-10-42", "binoculares-aurosports-10x25"];
         out.push({ text: `Te lo explico fácil 🔭\n• **Para empezar:** Megrezo 10×42 (${fmt(byH["binoculares-megrezo-10-42"].price)}) con soporte para celular.\n• **Calidad/precio:** Vortex Triumph HD 10×42 (${fmt(byH["binoculares-vortex-optics-triumph-hd-10-42"].price)}), óptica HD, impermeables y **garantía Vortex de por vida**.\n• **Para niños:** Aurosports 10×25, livianos y de bolsillo.\n¿Para quién son y cada cuánto saldrías a pajarear?`, products: lst.map((h) => byH[h]) });
+        return out;
+      }
+      if (/(contiene|trae|tiene|incluye|estan).*(andes|regional|region)|(andes|regional).*(contiene|trae|incluye)/.test(t)) {
+        const g = byH["guia-de-campo-aves-de-colombia"]; S.product = g.handle;
+        out.push({ text: `¡Sí! 🙌 La **Guía de campo de las Aves de Colombia** trae **todas las aves del país** (~2.100 especies), incluidas todas las de la guía de los Andes y las demás regionales.\nLa diferencia: las regionales son más livianas para la mochila; la nacional es la referencia completa.${giftL(g)}\n¿A qué ciudad te la enviamos? 😊`, products: [g], chips: ctaChips(g) });
         return out;
       }
       if (region) {
@@ -275,12 +282,12 @@
       if (/sin limite|lo mejor/.test(t)) { out.push({ text: `Entonces te muestro lo más especial de la casa ✨`, products: [byH["libros-las-aves-mas-hermosas-de-colombia"], byH["guia-de-campo-aves-de-colombia"], byH["binoculares-vortex-optics-triumph-hd-10-42"]], chips: ["Arma un combo", "¿Cuál es el más vendido?"] }); return out; }
       if (/mas vendido|favorit|recomiendas|cual me recomiendas/.test(t)) { const g = byH["guia-de-campo-aves-de-colombia"]; S.product = g.handle; out.push({ text: `El más vendido de la historia de Ensifera es la **Guía de campo de las Aves de Colombia**: +35.000 ejemplares y está entre las 25 mejores guías de aves del mundo 🏆. Para regalo, el favorito es **Las Aves Más Hermosas de Colombia**.`, products: [g, byH["libros-las-aves-mas-hermosas-de-colombia"]], chips: ctaChips(g) }); return out; }
       if (has(t, I.price) && cur) {
-        out.push({ text: `${P1(cur)} 💚\n${shipLine()}\nPuedes pagarla con tarjeta, PSE, Nequi, a cuotas o contra entrega. ¿Te la separo?`, products: [cur], chips: ctaChips(cur) });
+        out.push({ text: `${P1(cur)} 💚${giftL(cur)}\n${shipLine()}\nPuedes pagar con tarjeta, PSE, Nequi, transferencia Bancolombia o Llave. ${S.city ? "¿Te envío los datos para pagar y separamos tu pedido hoy? 😊" : "¿Desde qué ciudad nos escribes? 😊"}`, products: [cur], chips: ctaChips(cur) });
         return out;
       }
       if (prods[0]) {
         const p = prods[0], k = KB[p.handle];
-        out.push({ text: `${P1(p)}\n${k ? k.hook + "\n" + k.bullets.slice(0, 4).map((b) => "• " + b).join("\n") : p.desc.split("\n").slice(0, 2).join(" ").slice(0, 260)}\n${shipLine()} ¿Es para ti o para regalar?`, products: [p], chips: ctaChips(p) });
+        out.push({ text: `${P1(p)}\n${k ? k.hook + "\n" + k.bullets.slice(0, 4).map((b) => "• " + b).join("\n") : p.desc.split("\n").slice(0, 2).join(" ").slice(0, 260)}\n${giftL(p)}\n${shipLine()} ${S.city ? "¿Es para ti o para regalar?" : "¿Desde qué ciudad nos escribes? 😊"}`, products: [p], chips: ctaChips(p) });
         askCaptureIfNeeded(out);
         return out;
       }
@@ -302,7 +309,7 @@
       out.push({ text: pick("fallback", [`Mmm, quiero asegurarme de entenderte bien${nm()} 🤔 ¿Me cuentas si buscas una guía para identificar aves, un libro para regalar o algo para niños?`, `¡Buena pregunta! Para no darte una respuesta a medias, ¿me das un poco más de detalle? También puedo pasarte con un asesor del equipo.`]), chips: ["Guía para identificar", "Libro para regalar", "Para niños", "Hablar con un asesor"] });
       return out;
     }
-    return { reply, welcome, state: S, channel };
+    return { reply: (r) => reply(r).map((m) => ((m.text = m.text.replace(/\n{2,}/g, "\n")), m)), welcome, state: S, channel };
   }
   window.ENSI_ENGINE = createEngine;
   if (window.ENSI_NO_WIDGET) return; // p. ej. crm.html usa solo el motor
