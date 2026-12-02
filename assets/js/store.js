@@ -694,6 +694,8 @@ Te avisaremos por aquí cuando salga con su número de guía. ¿Alguna duda? Res
     ["stock", "Inventario y precios", "Precios y disponibilidad tomados de ensifera.co hoy. ¿Algún producto agotado o por descontinuar?"],
     ["reviews", "Reseñas de Google", "Usamos las de Ensifera Nature (4,9★). ¿Hay perfil de Google de la editorial con reseñas de libros?"],
     ["bot", "Tono y respuestas del asistente Ensi", "Revisen 5 conversaciones con el bot: ¿hablan como sus mejores asesores? Marquen frases a cambiar."],
+    ["stories", "Historias que cuenta Ensi", "Ensi cuenta casos cortos (“un cliente le regaló la guía a su papá…”) para generar empatía. Hoy son ilustrativos: cámbienlos por anécdotas reales del equipo o de clientes."],
+    ["upsell", "Complementos que sugiere Ensi", "Ej.: principiante → binoculares Megrezo; viaje → guía regional; libro de mesa → Mariposas Andinas. ¿Están de acuerdo con las parejas y los porqués?"],
     ["copy", "Textos de la página", "Titulares, beneficios y preguntas frecuentes."],
     ["crm", "Secuencia de seguimiento del CRM", "Tiempos y mensajes de recaptación por WhatsApp (ver crm.html)."],
   ];

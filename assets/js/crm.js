@@ -237,7 +237,7 @@
   /* ---------------- SIMULADOR DE PAUTA ---------------- */
   const ADS = [
     { id: "mamiferos", img: "assets/img/ui/ad-mamiferos.webp", product: "guia-ilustrada-de-los-mamiferos-de-colombia", copy: "El jaguar, el tapir y el oso de anteojos comparten territorio en Colombia. Y por fin hay una guía colombiana para conocerlos a todos. 🐆", greet: "¡Hola! Quiero más información sobre la Guía de Mamíferos 🐆" },
-    { id: "aves", img: "assets/img/ui/ad-aveshermosas.webp", product: "libros-las-aves-mas-hermosas-de-colombia", copy: "Algunas salas tienen cuadros. Las mejores tienen ~1.000 fotografías de las aves más hermosas de Colombia. ✨", greet: "¡Hola! Me interesa el libro Las Aves Más Hermosas de Colombia" },
+    { id: "aves", img: "assets/img/ui/ad-aveshermosas.webp", product: "libros-las-aves-mas-hermosas-de-colombia", copy: "Algunas salas tienen cuadros. Las mejores tienen ~1.000 fotografías de las aves más hermosas de Colombia. ✨", greet: "Quiero el libro de las Aves más hermosas" },
     { id: "mariposas", img: "assets/img/ui/ad-mariposas.webp", product: "libros-mariposas-andinas-de-colombia", copy: "Colombia es el país N.º 1 en mariposas del mundo. Este libro te lleva a conocerlas en gran formato. 🦋", greet: "Hola, quiero info del libro de mariposas 🦋" },
   ];
   let adSel = 0, simEngine = null;
@@ -282,7 +282,7 @@
     const a = ADS[adSel];
     $("#ctwaBtn").onclick = async () => {
       if (simEngine) return;
-      simEngine = window.ENSI_ENGINE({ channel: "whatsapp" });
+      simEngine = window.ENSI_ENGINE({ channel: "whatsapp", ad: a.product }); // el referral del anuncio trae el producto
       $("#simIn").disabled = false; $("#simForm button").disabled = false; $("#waStatus").textContent = "en línea";
       const ctwa = "ctwa_" + Math.random().toString(36).slice(2, 10);
       localStorage.setItem("ens_source_v1", JSON.stringify({ channel: "Click to WhatsApp", utm_source: "instagram", utm_medium: "paid_social", utm_campaign: "WPP/ENS/EDIT", utm_content: `Anuncio ${a.id}`, fbclid: "", ctwa_clid: ctwa, landing: "whatsapp", at: Date.now() }));
