@@ -215,105 +215,124 @@ window.ADVISOR_INSIGHTS = {
     "Mensaje automático de bienvenida + saludo del asesor + ficha = 3 mensajes antes de responder la pregunta real (“¿tienen punto físico?”)",
   ],
 };
-/* Historias para generar empatía (casos ilustrativos, contados como experiencias
-   de clientes o del equipo). confirm:true — Ensifera debe validarlas o cambiarlas
-   por anécdotas reales de su equipo antes de usarlas en producción. */
-window.STORIES = {
-  gift_field: "Te cuento: hace poco un cliente le regaló la guía a su papá, que caminaba todos los domingos; ahora sale con ella en la mochila y le manda foto de cada ave que logra identificar 🐦",
-  gift_home: "Te cuento: una clienta lo regaló de aniversario y nos escribió que ya no está en la biblioteca sino en la mesa de la sala, porque todas las visitas lo abren.",
-  gift_animals: "Una compañera del equipo se la regaló a su hermano, que ama los animales, y ahora la usa para reconocer los murciélagos y las ardillas que ve en la finca.",
-  kid_small: "En el equipo lo vemos mucho: los peques colorean el ave y luego la quieren “encontrar” en el parque; es la forma más bonita de que se enamoren de la naturaleza.",
-  kid_big: "Una mamá nos contó que su hija de 9 años empezó a llevar los binoculares y la libreta a cada paseo, y ahora es la que guía a la familia 🔭",
-  start: "Te cuento algo que nos pasa a todos: al principio todos los pajaritos cafés parecen iguales 😅 Con la guía empiezas a fijarte en el pico, la cola y el canto, y en pocas salidas ya los distingues.",
-  region: "Muchos clientes que empiezan hacen esto: llevan la regional en la mochila porque pesa poco y solo trae las aves de la zona, así no se abruman con 2.100 especies.",
-  pro: "Los guías con los que trabajamos la llevan siempre: cuando dudan entre dos especies parecidas, las comparan lado a lado en la misma página, con el mapa.",
-  home: "Una clienta nos contó que lo dejó en la mesa de centro y las visitas terminan escaneando los QR para escuchar los cantos; se volvió el tema de conversación de la casa.",
-  science: "Varios docentes la usan en salidas de clase: los estudiantes registran con la taxonomía de la guía y los datos cuadran directo con eBird.",
-  binos_start: "Un error muy común al empezar es comprar binoculares de muchos aumentos (20× o más): tiemblan y no encuentras el ave. Con 10×42 la ubicas rápido y con buena luz.",
-  binos_pro: "Lo que más nos dicen quienes dan el salto a Vortex: en bosque y al atardecer empiezan a ver colores que antes no veían.",
-  price: "Te cuento: muchos clientes lo pensaron igual y después nos dicen que la usan en cada salida durante años; repartido en el tiempo sale a muy poco por salida.",
-  app: "Un guía amigo siempre dice: la app te da una sugerencia, la guía te enseña a distinguir. Y en el monte, sin señal, la guía nunca se descarga 🔋",
-  ctwa_mesa: "Es de los libros que más eligen para regalar en diciembre: pasta dura, gran formato, y termina siendo pieza central de la sala.",
+/* Versiones CORTAS para chat (WhatsApp): el cliente no lee bloques largos.
+   Regla: burbujas de 1–3 líneas, máx. 2 por turno, una sola pregunta. */
+window.SHORT = {
+  "guia-de-campo-aves-de-colombia": "≈2.100 especies con ilustraciones y mapas",
+  "guia-field-guide-to-the-birds-of-colombia": "la guía de referencia, en inglés",
+  "libros-las-aves-mas-hermosas-de-colombia": "~1.000 fotos en gran formato y pasta dura",
+  "libros-mariposas-andinas-de-colombia": "+300 fotos en gran formato y pasta dura",
+  "guia-ilustrada-de-los-mamiferos-de-colombia": "las 553 especies del país, con mapas",
+  "libros-aves-silvestres-de-colombia": "400 fotos de 30 años en el campo",
+  "libros-aves-valle-del-cauca": "+400 fotos de las aves del Valle",
+  "binoculares-megrezo-10-42": "10×42, ideales para empezar, con soporte para celular",
+  "binoculares-vortex-optics-triumph-hd-10-42": "óptica HD con garantía de por vida",
+  "accesorios-libreta-notas-pajarear-campo": "tu bitácora de campo con fichas de identificación",
+};
+window.GIFTS_SHORT = {
+  "guia-de-campo-aves-de-colombia": "forro, postal y cartilla",
+  "guia-field-guide-to-the-birds-of-colombia": "forro, postal y cartilla",
+  "guia-ilustrada-de-los-mamiferos-de-colombia": "forro, postal y cartilla",
 };
 
-/* Upsell y combos: SOLO con una razón de uso real. `when` = el contexto del cliente
-   en que aplica (cualquiera de la lista; "!x" = cuando NO se cumple x). "@region" =
-   la guía regional de la zona que mencionó el cliente. */
+/* Historias para generar empatía (casos ilustrativos, contados como experiencias
+   de clientes o del equipo). confirm:true — Ensifera debe validarlas o cambiarlas
+   por anécdotas reales de su equipo antes de usarlas en producción. Máx. ~120 caracteres. */
+window.STORIES = {
+  gift_field: "Un cliente se la regaló a su papá y ahora le manda foto de cada ave que identifica 🐦",
+  gift_home: "Una clienta lo regaló de aniversario y nos contó que vive en la mesa de la sala 😄",
+  gift_animals: "Una compañera se la regaló a su hermano y ahora reconoce los animales de su finca 🐿️",
+  kid_small: "Lo vemos mucho: colorean el ave y luego la quieren “encontrar” en el parque 💚",
+  kid_big: "Una mamá nos contó que su hija de 9 ahora es la que guía a la familia en los paseos 🔭",
+  start: "Al principio todos los pajaritos cafés parecen iguales 😅 con la guía, en pocas salidas ya los distingues.",
+  region: "Muchos empiezan con la regional: pesa poco y solo trae las aves de la zona.",
+  pro: "Los guías la usan para comparar especies parecidas en la misma página, con el mapa.",
+  home: "Una clienta nos contó que las visitas escanean los QR para oír los cantos 🎶",
+  science: "Varios docentes la usan en salidas de clase: los registros cuadran directo con eBird.",
+  binos_start: "Ojo: los de 20× o más tiemblan y no encuentras el ave; 10×42 es lo ideal.",
+  binos_pro: "Quienes dan el salto a Vortex nos dicen que en bosque ven colores que antes no veían.",
+  price: "Muchos lo pensaron igual y hoy la usan en cada salida, por años.",
+  app: "Como dice un guía amigo: la app sugiere, la guía enseña a distinguir 🔋",
+};
+
+/* Upsell y combos: SOLO con una razón de uso real (frase corta). `when` = el contexto
+   del cliente en que aplica (cualquiera de la lista; "!x" = cuando NO se cumple x).
+   "@region" = la guía regional de la zona que mencionó el cliente. */
 window.UPSELL = {
   "guia-de-campo-aves-de-colombia": [
-    { h: "@region", when: "region", why: "como vas a pajarear en una región, la regional es liviana para la mochila y la nacional se queda en el carro o el hotel como referencia" },
-    { h: "binoculares-megrezo-10-42", when: "inicio|!binos", why: "la guía identifica por detalles (color del pico, anillo del ojo, barras en las alas) y sin binoculares la mayoría de aves se ven como siluetas" },
-    { h: "accesorios-libreta-notas-pajarear-campo", when: "campo|inicio|regalo|ciencia", why: "la guía te dice qué ave es y la libreta es donde anotas qué viste, dónde y cuándo; así se aprende de verdad y luego subes tus listas a eBird" },
-    { h: "guia-ilustrada-de-los-mamiferos-de-colombia", when: "experto|regalo", why: "en las mismas salidas aparecen monos, ardillas y murciélagos, y es la primera guía ilustrada de mamíferos del país" },
+    { h: "@region", when: "region", why: "para el viaje, la regional pesa poco y va en la mochila" },
+    { h: "binoculares-megrezo-10-42", when: "inicio|!binos", why: "sin binoculares la mayoría de aves se ven como siluetas" },
+    { h: "accesorios-libreta-notas-pajarear-campo", when: "campo|inicio|regalo|ciencia", why: "anotar lo que ves es lo que más acelera el aprendizaje" },
+    { h: "guia-ilustrada-de-los-mamiferos-de-colombia", when: "experto|regalo", why: "en las mismas salidas aparecen monos, ardillas y murciélagos" },
   ],
   "guia-field-guide-to-the-birds-of-colombia": [
-    { h: "@region", when: "region", why: "if you'll visit one region, the regional guide is much lighter to carry in the field" },
-    { h: "accesorios-libreta-notas-pajarear-campo", why: "la libreta sirve para llevar tu lista del viaje con fecha y lugar, y te ayuda a recordar cada especie" },
+    { h: "@region", when: "region", why: "para el viaje, la regional pesa poco y va en la mochila" },
+    { h: "accesorios-libreta-notas-pajarear-campo", why: "para llevar la lista de tu viaje" },
   ],
   "guia-ilustrada-de-los-mamiferos-de-colombia": [
-    { h: "camara-trampa-bushnell-core-s4k", when: "ciencia", why: "para monitoreo, la cámara trampa registra los mamíferos nocturnos que casi nunca se ven, y la guía te ayuda a identificarlos en el video" },
-    { h: "guia-de-campo-aves-de-colombia", when: "campo|regalo|experto|inicio", why: "aves y mamíferos se ven en las mismas salidas; con las dos guías no se te escapa nada de lo que aparece en el camino" },
-    { h: "cartilla-colorear-mamiferos-colombia", when: "nino|regalo", why: "si hay niños en casa, la cartilla de mamíferos los hace parte del plan y aprenden los mismos animales" },
+    { h: "camara-trampa-bushnell-core-s4k", when: "ciencia", why: "registra los mamíferos nocturnos que casi nunca se ven" },
+    { h: "guia-de-campo-aves-de-colombia", when: "campo|regalo|experto|inicio", why: "aves y mamíferos se ven en las mismas salidas" },
+    { h: "cartilla-colorear-mamiferos-colombia", when: "nino|regalo", why: "para que los niños de la casa se sumen al plan" },
   ],
   "libros-las-aves-mas-hermosas-de-colombia": [
-    { h: "libros-mariposas-andinas-de-colombia", when: "casa|regalo", why: "es de la misma colección: mismo gran formato y pasta dura, y juntos se ven increíbles en la biblioteca (Colombia es N.º 1 en mariposas del mundo)" },
-    { h: "libros-alas-de-colombia-arte-color-vuelo", when: "regalo", why: "si tienes otra persona en la lista de regalos, Alas de Colombia es un detalle precioso a un precio más liviano" },
+    { h: "libros-mariposas-andinas-de-colombia", when: "casa|regalo", why: "es de la misma colección y juntos lucen increíbles" },
+    { h: "libros-alas-de-colombia-arte-color-vuelo", when: "regalo", why: "si tienes otro regalo pendiente, es precioso y más económico" },
   ],
   "libros-mariposas-andinas-de-colombia": [
-    { h: "libros-las-aves-mas-hermosas-de-colombia", why: "es de la misma colección, mismo formato y pasta dura; juntos arman una biblioteca de naturaleza colombiana" },
+    { h: "libros-las-aves-mas-hermosas-de-colombia", why: "es de la misma colección y juntos lucen increíbles" },
   ],
   "libros-aves-silvestres-de-colombia": [
-    { h: "libros-las-aves-mas-hermosas-de-colombia", when: "casa|regalo", why: "se complementan: Aves Silvestres es la mirada de un fotógrafo de campo y Las Más Hermosas es el gran formato de lujo" },
-    { h: "guia-de-campo-aves-de-colombia", when: "campo", why: "para salir a buscar en persona las aves que ves en las fotos" },
+    { h: "libros-las-aves-mas-hermosas-de-colombia", when: "casa|regalo", why: "se complementan: fotografía de campo + gran formato de lujo" },
+    { h: "guia-de-campo-aves-de-colombia", when: "campo", why: "para salir a ver en persona las aves de las fotos" },
   ],
   "libros-aves-valle-del-cauca": [
-    { h: "guia-aves-occidente-colombiano", why: "es la guía de campo de la misma zona: para salir a ver en persona las aves que aparecen en el libro" },
-    { h: "cartilla-colorear-aves-valle-cauca", when: "nino|regalo", why: "los niños colorean las mismas aves del Valle y las reconocen en el libro" },
+    { h: "guia-aves-occidente-colombiano", why: "para salir a ver en persona las aves del libro" },
+    { h: "cartilla-colorear-aves-valle-cauca", when: "nino|regalo", why: "los niños colorean las mismas aves del libro" },
   ],
   "cat:optica": [
-    { h: "guia-de-campo-aves-de-colombia", why: "los binoculares te muestran el ave, pero la guía es la que te dice cuál es; sin ella te quedas con la duda" },
-    { h: "accesorios-libreta-notas-pajarear-campo", why: "anotar lo que ves en cada salida es lo que más acelera el aprendizaje" },
+    { h: "guia-de-campo-aves-de-colombia", why: "los binoculares te muestran el ave; la guía te dice cuál es" },
+    { h: "accesorios-libreta-notas-pajarear-campo", why: "anotar lo que ves acelera el aprendizaje" },
   ],
   "cat:guias": [
-    { h: "accesorios-libreta-notas-pajarear-campo", why: "con la libreta anotas lo que identificas con la guía, y así se te queda" },
-    { h: "guia-de-campo-aves-de-colombia", when: "experto|!region", why: "cuando salgas de la región, la nacional trae las ~2.100 especies del país" },
+    { h: "accesorios-libreta-notas-pajarear-campo", why: "anotar lo que identificas hace que se te quede" },
+    { h: "guia-de-campo-aves-de-colombia", when: "experto|!region", why: "fuera de la región, la nacional trae todas las aves del país" },
   ],
   "cat:ninos": [
-    { h: "@kidmore", why: "llevando 2 o 3 cartillas de regiones distintas arman un “álbum” de aves y les dura mucho más la emoción" },
-    { h: "accesorios-libreta-notas-pajarear-campo", why: "la libreta los vuelve pequeños naturalistas: dibujan y anotan lo que ven en el parque" },
+    { h: "@kidmore", why: "con 2 o 3 regiones arman un “álbum” y les dura más la emoción" },
+    { h: "accesorios-libreta-notas-pajarear-campo", why: "dibujan y anotan lo que ven en el parque" },
   ],
   "cat:mesa": [
-    { h: "libros-las-aves-mas-hermosas-de-colombia", when: "casa|regalo", why: "es nuestro libro de mesa insignia y complementa cualquier biblioteca de naturaleza" },
+    { h: "libros-las-aves-mas-hermosas-de-colombia", when: "casa|regalo", why: "es nuestro libro de mesa insignia" },
   ],
   "accesorios-libreta-notas-pajarear-campo": [
-    { h: "guia-de-campo-aves-de-colombia", why: "la libreta brilla con una guía al lado: identificas en la guía y registras en la libreta" },
+    { h: "guia-de-campo-aves-de-colombia", why: "identificas en la guía y registras en la libreta" },
   ],
 };
 
 /* Preguntas frecuentes por tipo de producto: Ensi las PROPONE como botón y las
-   responde directo, siempre invitando a seguir. */
+   responde directo (1–2 líneas), siempre invitando a seguir. */
 window.PFAQ = {
   guias: [
-    { k: "offline", label: "¿Sirve sin internet?", re: /sin (internet|senal|datos|bateria)|offline/, a: "¡Sí! Es un libro impreso: no necesita señal ni batería, que es justo lo que falla en el monte. Los QR son un extra para cuando tengas conexión." },
-    { k: "size", label: "¿Cabe en la mochila?", re: /cabe en (la )?mochila|cuanto pesa|pesad|que tamano|tamano tiene|que tan grande/, a: "Sí, está pensada para campo: formato de mano y tapa resistente. Si buscas lo más liviano posible, las guías regionales pesan bastante menos y traen solo las aves de la zona." },
-    { k: "names", label: "¿Trae nombres en inglés?", re: /nombres? en ingles|nombre cientifico|en que idioma/, a: "Sí: cada especie trae su nombre en español, inglés y científico, así cuadra con eBird, Merlin y con los guías extranjeros." },
-    { k: "regional", label: "¿Nacional o regional?", re: /regional o (la )?nacional|nacional o (la )?regional|diferencia.*regional|regional.*diferencia/, a: "La nacional trae las ~2.100 especies del país; la regional es más liviana y solo trae las de la zona. Si vas a una sola región y estás empezando, la regional; si viajas o ya pajareas, la nacional." },
+    { k: "offline", label: "¿Sirve sin internet?", re: /sin (internet|senal|datos|bateria)|offline/, a: "¡Sí! Es impreso: no necesita señal ni batería, justo lo que falla en el monte 🌿" },
+    { k: "size", label: "¿Cabe en la mochila?", re: /cabe en (la )?mochila|cuanto pesa|pesad|que tamano|tamano tiene|que tan grande/, a: "Sí, es formato de mano para campo. Si quieres lo más liviano, las regionales pesan mucho menos." },
+    { k: "names", label: "¿Trae nombres en inglés?", re: /nombres? en ingles|nombre cientifico|en que idioma/, a: "Sí: español, inglés y científico, así cuadra con eBird y Merlin." },
+    { k: "regional", label: "¿Nacional o regional?", re: /regional o (la )?nacional|nacional o (la )?regional|diferencia.*regional|regional.*diferencia/, a: "La nacional trae las ~2.100 especies; la regional es más liviana y solo trae las de la zona." },
   ],
   mesa: [
-    { k: "size", label: "¿Qué tamaño tiene?", re: /que tamano|tamano tiene|que tan grande|medidas|cuanto mide/, a: "Es gran formato de mesa, con pasta dura: luce en la mesa de centro o en la biblioteca." },
+    { k: "size", label: "¿Qué tamaño tiene?", re: /que tamano|tamano tiene|que tan grande|medidas|cuanto mide/, a: "Es gran formato de mesa, con pasta dura." },
     { k: "songs", label: "¿Trae los cantos?", re: /cantos|sonidos|qr/, a: "" },
-    { k: "giftwrap", label: "¿Lo envían como regalo?", re: /envolver|empaque de regalo|como regalo|sin (el )?precio|tarjeta (de|con) (mensaje|regalo)/, a: "Sí: en el pago marcas “Es un regalo”, va con una tarjeta con tu mensaje y sin el precio en el paquete." },
+    { k: "giftwrap", label: "¿Lo envían como regalo?", re: /envolver|empaque de regalo|como regalo|sin (el )?precio|tarjeta (de|con) (mensaje|regalo)/, a: "¡Sí! Va con tarjeta con tu mensaje y sin precio en el paquete 🎁" },
   ],
   ninos: [
-    { k: "age", label: "¿Para qué edad es?", re: /(que|desde que|para que) edad/, a: "Las cartillas funcionan desde los 3 o 4 años (colorear y reconocer animales); desde los 7 ya disfrutan unos binoculares livianos como los Aurosports 10×25." },
-    { k: "giftwrap", label: "¿Lo envían como regalo?", re: /envolver|empaque de regalo|como regalo|sin (el )?precio|tarjeta (de|con) (mensaje|regalo)/, a: "Sí: en el pago marcas “Es un regalo” y va con tarjeta con tu mensaje y sin precio." },
+    { k: "age", label: "¿Para qué edad es?", re: /(que|desde que|para que) edad/, a: "Las cartillas, desde los 3 o 4 años; desde los 7 ya disfrutan unos binoculares livianos." },
+    { k: "giftwrap", label: "¿Lo envían como regalo?", re: /envolver|empaque de regalo|como regalo|sin (el )?precio|tarjeta (de|con) (mensaje|regalo)/, a: "¡Sí! Va con tarjeta con tu mensaje y sin precio 🎁" },
   ],
   optica: [
-    { k: "spec", label: "¿Qué significa 10×42?", re: /que (significa|es|quiere decir) (el |un )?(10 ?x ?42|8 ?x ?42|aumento)|diferencia entre (10|8) ?x|cuantos aumentos/, a: "El primer número son los aumentos (10× acerca el ave 10 veces) y el segundo el diámetro de la lente en mm (42 = entra más luz). 10×42 es el estándar del pajareo; 8×42 da más campo visual en bosque cerrado." },
+    { k: "spec", label: "¿Qué significa 10×42?", re: /que (significa|es|quiere decir) (el |un )?(10 ?x ?42|8 ?x ?42|aumento)|diferencia entre (10|8) ?x|cuantos aumentos/, a: "10 = acerca el ave 10 veces; 42 = lente de 42 mm (más luz). Es el estándar del pajareo." },
     { k: "warranty", label: "¿Tienen garantía?", re: /garantia/, a: "" },
   ],
   all: [
-    { k: "xmas", label: "¿Llega antes de Navidad?", re: /llega (antes de|para) (navidad|el 24)|antes del 24|alcanza a llegar|llega a tiempo/, a: "Si pides antes del 18 de diciembre, llega a tiempo a ciudades principales (1 a 3 días hábiles); a otros municipios conviene pedir unos días antes." },
+    { k: "xmas", label: "¿Llega antes de Navidad?", re: /llega (antes de|para) (navidad|el 24)|antes del 24|alcanza a llegar|llega a tiempo/, a: "Sí, si pides antes del 18 de diciembre llega a tiempo a ciudades principales 🎄" },
   ],
 };
 
