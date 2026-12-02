@@ -166,7 +166,8 @@
       // "es para mí" dicho explícitamente corrige lo que Ensi suponía (p. ej. que era un regalo)
       if (/^(es )?para mi( mismo| misma)?$|^es para mi\b|^(lo|la) quiero para mi/.test(t)) { if (S.who && S.who !== "yo") { S.likes = null; S.recommended = null; } S.who = "yo"; }
       else if (/\b(para mi|es para mi|mio|mia|yo mismo|yo misma|personal)\b/.test(t)) S.who = S.who || "yo";
-      if (I.gift.test(t) || /\bpara (mi|un|una) (amig|herman|prim|ti[oa]|suegr|novi|espos|jef|profe|compañer|papa|mama|abuel|cunad)/.test(t)) S.who = "regalo";
+      const consult = /(consultar|preguntar|hablar|decidir|comentar|ver)(lo|la)? (con|a) (mi|la|el|mis)/.test(t);
+      if (!consult && (I.gift.test(t) || /\bpara (mi|un|una) (amig|herman|prim|ti[oa]|suegr|novi|espos|jef|profe|compañer|papa|mama|abuel|cunad)/.test(t))) S.who = "regalo";
       if (I.kids.test(t)) S.who = /para mi hij|mi hij|sobrin|nino|nina|niño|peque/.test(t) ? "nino" : S.who;
       if (I.science.test(t) || /(para estudiar|ensenar|para clase|para mis estudiantes|para mis alumnos)/.test(t)) { if (S.who === "regalo") S.likes = S.likes || "campo"; else { S.who = S.who || "ciencia"; S.use = S.use || "estudio"; } }
       if (I.field.test(t) || /sale al campo|salir a campo|mochila|caminar/.test(t)) { if (S.who === "regalo") S.likes = "campo"; else { S.use = "campo"; S.who = S.who || "yo"; } }
@@ -373,7 +374,7 @@
     }
 
     function reply(raw) {
-      let t = norm(raw); S.turns++; S.fu = 0; // el cliente respondió: se reinicia el ciclo de seguimientos
+      let t = norm(raw); S.turns++; S.prevUser = S.lastUser; S.lastUser = t; S.fu = 0; // el cliente respondió: se reinicia el ciclo de seguimientos
       /* Mensajes mínimos ("sí", "ok", "👍", "dale"): se leen según lo último que preguntó Ensi */
       let tiny = t.replace(/[^a-z0-9ñ ]/g, "").trim();
       let YES = /^(si+|sip|claro|dale|ok+|okay|listo|de una|bueno|va|perfecto|me parece|vale|hagamosle|obvio|por supuesto|si por favor|si porfa|si senor|si senora|claro que si)$/.test(tiny) || /^[👍👌🙌✅🤝]+$/u.test(raw.trim());
@@ -673,7 +674,7 @@
       const own = ["inside", "upsell", "combo", "price_why", "doubt", "competitor", "save"].includes(prevQ);
       const lettersOnly = tiny.replace(/ /g, "");
       const gib = !prods[0] && !city && !YES && !NO && !own && (lettersOnly.length === 0 || (lettersOnly.length <= 2 && !/^\d+$/.test(lettersOnly)) || /^(asd|qwe|zxc|sdf|hjk|xd)/.test(lettersOnly) || /^[bcdfghjklmnpqrstvwxz]{5,}$/.test(lettersOnly));
-      const gibOwn = own && !prods[0] && !city && !YES && !NO && (lettersOnly.length === 0 || (lettersOnly.length <= 2 && !/^\d+$/.test(lettersOnly)));
+      const gibOwn = own && !prods[0] && !city && !YES && !NO && (lettersOnly.length === 0 || (lettersOnly.length <= 2 && !/^\d+$/.test(lettersOnly)) || /^(asd|qwe|zxc|sdf|hjk|xd)/.test(lettersOnly) || /^[bcdfghjklmnpqrstvwxz]{5,}$/.test(lettersOnly));
       if (gibOwn || (own && YES && prevQ !== "save")) { out.push({ text: `${pick("huh2", ["Perdona, no te entendí bien 😅", "Disculpa, no alcancé a entender 🙈"])} ¿Me lo repites o tocas una opción?`, chips: S.lastChips && S.lastChips.length ? S.lastChips : ["Tengo otra pregunta", "Hablar con un asesor"] }); return out; }
       if (gib && !(prevQ === "age" && /\d/.test(t))) {
         const a = prevQ && Q[prevQ] ? ask(prevQ) : null;
@@ -959,7 +960,7 @@
       const isQ = !S._slotHit && (/[?¿]/.test(raw) || /^(que|como|cuando|donde|por que|porque|cual|cuales|quien|quienes|cuanto|cuantos|tienen|hay|puedo|se puede|hacen|venden|es|son|manejan|aceptan)\b/.test(t));
       const snippet = raw.trim().replace(/[¿?¡!.]+/g, "").slice(0, 40).trim();
       if (isQ) { S.pendingQuestion = raw.trim(); out.push({ text: `¡Buena pregunta! 🙂 Sobre “${snippet}” te responde mejor un asesor del equipo; ya se la dejo anotada.\n${a.q}`, chips: [...a.chips.slice(0, 2), "Hablar con un asesor"] }); return out; }
-      out.push({ text: `${S._emp ? "" : pick("fb", ["Gracias por contarme 🙂", "Te entiendo 🙂", "¡Qué bien que me lo cuentes! 🙂"])} ${/^Y retomando/.test(a.q) ? a.q : "Para orientarte mejor: " + low(a.q)}`, chips: [...a.chips.slice(0, 2), "Hablar con un asesor"] });
+      out.push({ text: `${S._emp ? "" : S.prevUser === t ? "¡Me queda claro! 🙌" : pick("fb", ["Gracias por contarme 🙂", "Te entiendo 🙂", "¡Qué bien que me lo cuentes! 🙂"])} ${/^Y retomando/.test(a.q) ? a.q : "Para orientarte mejor: " + low(a.q)}`, chips: [...a.chips.slice(0, 2), "Hablar con un asesor"] });
       return out;
     }
     /** Envoltorio: antepone el reconocimiento empático y deja máx. 2 burbujas cortas. */
