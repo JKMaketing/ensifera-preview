@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ensifera CRM · Captación y recaptación (Preview)</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0F1E14">
+<link rel="icon" href="assets/img/ui/logo.webp" type="image/webp">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/css/crm.css">
+</head>
+<body>
+<div class="demo-ribbon">🧪 <b>CRM de demostración</b> · leads de ejemplo con datos ficticios · tu propia sesión en la tienda aparece <b>en vivo</b> · <a href="index.html">← volver a la tienda</a></div>
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="index.html"><img src="assets/img/ui/logo.webp" alt="" width="36" height="36"><span>Ensifera<small>CRM · línea principal</small></span></a>
+    <nav class="tabs" id="tabs">
+      <button data-tab="resumen" class="on"><i>📊</i> Resumen</button>
+      <button data-tab="pipeline"><i>🗂️</i> Pipeline</button>
+      <button data-tab="lead"><i>👤</i> Lead 360</button>
+      <button data-tab="secuencia"><i>🔁</i> Recaptación</button>
+      <button data-tab="simulador"><i>📣</i> Simular pauta</button>
+      <button data-tab="arquitectura"><i>🧩</i> Integración</button>
+    </nav>
+    <div class="side-foot"><div class="live"><span></span> Sincronizado con la tienda</div><button id="resetCrm" class="mini">Reiniciar demo</button></div>
+  </aside>
+  <main class="main" id="main"></main>
+</div>
+
+<div class="drawer" id="drawer"><div class="drawer-in" id="drawerIn"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>window.ENSI_NO_WIDGET = true;</script>
+<script src="assets/data/catalog.js"></script>
+<script src="assets/data/knowledge.js"></script>
+<script src="assets/data/colombia.js"></script>
+<script src="assets/js/track.js"></script>
+<script src="assets/js/bot.js"></script>
+<script src="assets/js/crm.js"></script>
+</body>
+</html>
