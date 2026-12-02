@@ -286,7 +286,7 @@
         : S.who === "ciencia" || S.use === "estudio" ? "science"
         : S.use === "casa" ? "home"
         : r.p.cat === "optica" ? (S.level === "inicio" ? "binos_start" : /vortex/.test(r.p.handle) ? "binos_pro" : null)
-        : S.use === "campo" ? (S.level === "inicio" ? (r.p.handle !== "guia-de-campo-aves-de-colombia" ? "region" : "start") : "pro") : null;
+        : S.use === "campo" && r.p.cat === "guias" ? (window.REGIONS.some((x) => x.guide === r.p.handle) ? "region" : r.p.handle === "guia-de-campo-aves-de-colombia" ? (S.level === "inicio" ? "start" : "pro") : null) : null;
       const tale = S.felt.sick || opt.noStory ? "" : story(sk);
       const lead = intro || (S.rel && S.who === "regalo" ? pick("rec_rel", [`Para ${S.rel} te recomiendo`, `Para ${S.rel} iría por`]) : pick("rec_intro", ["Te recomiendo", "Yo iría por", "La indicada es"]));
       const b1 = `${lead} ${T1(r.p)} · ${price(r.p)}${g ? " + obsequio 🎁" : ""}\n${r.why.replace(/^./, (c) => c.toUpperCase())}.`;
