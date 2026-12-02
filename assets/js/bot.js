@@ -71,6 +71,8 @@
     return null;
   }
   function findCity(t) {
+    // un destino de viaje ("voy a viajar a Santa Marta") no es la ciudad de envío
+    t = t.replace(/\b(viajar|viaje|viajo|voy|vamos|ir|visitar|paseo|conocer)( de paseo)? (a|al|para|por) [a-z ]+?(?=\b(y|en|el|la|con|para|soy|vivo|desde)\b|$)/g, " ");
     // "voy a viajar a Santa Marta, soy de Bogotá": la ciudad de envío es donde vive
     const home = t.match(/(?:soy de|vivo en|estoy en|desde|enviar(?:lo|la)? a|envio a|me lo envian a|me la envian a)\s+([a-z ]{3,30})/);
     if (home) { const c = findCity0(home[1]); if (c) return c; }
@@ -113,7 +115,15 @@
     const T1 = (p) => p && `**${p.title.replace(/\s*[+–-]\s*soporte.*$/i, "")}**`;
     const price = (p) => `${fmt(p.price)}${p.compare ? ` (antes ${fmt(p.compare)})` : ""}`;
     const gift = (p) => (p && window.GIFTS_SHORT && window.GIFTS_SHORT[p.handle]) || "";
-    const short = (p) => (p && ((window.SHORT || {})[p.handle] || (KB[p.handle] || {}).hook || p.desc.split("\n")[0].slice(0, 90))) || "";
+    const short = (p) => {
+      if (!p) return "";
+      const k = (window.SHORT || {})[p.handle] || (KB[p.handle] || {}).hook;
+      if (k) return k.replace(/\.$/, "");
+      // descripción del catálogo: primera frase útil, cortada en palabra completa
+      const first = String(p.desc || "").split(/\n|(?<=\.)\s/).map((x) => x.trim()).find((x) => x.length > 25 && !/^caracter/i.test(x)) || "";
+      const cut = first.length > 85 ? first.slice(0, 85).replace(/\s+\S*$/, "") + "…" : first.replace(/\.$/, "");
+      return cut || { guias: "guía de campo liviana con las aves de la zona", optica: "binoculares para pajarear", ninos: "para colorear y aprender jugando", mesa: "libro de gran formato", accesorios: "accesorio de campo" }[p.cat] || "";
+    };
     const cityN = () => String(S.city || "").replace(/,\s*D\.?C\.?$/i, "");
     const ship = () => (S.city ? (isMain(S.city) ? `a ${cityN()} llega gratis en ${P.etaMain}` : `a ${cityN()} el envío vale ${fmt(P.otherCityFee)} y llega en ${P.etaOther}`) : "envío gratis a ciudades principales");
     const Ship = () => ship().replace(/^./, (c) => c.toUpperCase());
@@ -134,7 +144,7 @@
 
     /* ---- preguntas de descubrimiento (una a la vez, cortas) ---- */
     const Q = {
-      who: { a: ["¿Es para ti o para regalar? 😊", "¿La buscas para ti o es un regalo?"], chips: ["Es para mí", "Es un regalo", "Para un niño"] },
+      who: { a: ["¿Es para ti o para regalar?", "¿La buscas para ti o es un regalo?"], chips: ["Es para mí", "Es un regalo", "Para un niño"] },
       use: { a: ["¿La usarás en salidas de campo o más en casa?", "¿Para la mochila o para la biblioteca? 😄"], chips: ["Para salir a campo", "Para la casa", "Para estudiar/enseñar"] },
       level: { a: ["¿Ya pajareas o estás empezando?", "¿Ya pajareas o apenas te estás antojando? 🐦"], chips: ["Estoy empezando", "Ya pajareo", "Soy guía/profesional"] },
       where: { a: ["¿Por qué zona sueles salir?", "¿Pajareas cerca de tu ciudad o vas a viajar?"], chips: ["Cerca de mi ciudad", "Voy a viajar", "Por todo el país"] },
@@ -155,7 +165,7 @@
       if (/\b(para mi|es para mi|mio|mia|yo mismo|yo misma|personal)\b/.test(t)) S.who = S.who || "yo";
       if (I.gift.test(t) || /\bpara (mi|un|una) (amig|herman|prim|ti[oa]|suegr|novi|espos|jef|profe|compañer|papa|mama|abuel|cunad)/.test(t)) S.who = "regalo";
       if (I.kids.test(t)) S.who = /para mi hij|mi hij|sobrin|nino|nina|niño|peque/.test(t) ? "nino" : S.who;
-      if (I.science.test(t)) { S.who = S.who || "ciencia"; S.use = S.use || "estudio"; }
+      if (I.science.test(t)) { if (S.who === "regalo") S.likes = S.likes || "campo"; else { S.who = S.who || "ciencia"; S.use = S.use || "estudio"; } }
       if (I.field.test(t) || /sale al campo|salir a campo|mochila|caminar/.test(t)) { if (S.who === "regalo") S.likes = "campo"; else { S.use = "campo"; S.who = S.who || "yo"; } }
       if (/(para la casa|en casa|mi casa|sala|biblioteca|libros bonitos|libro lindo|hojear|decorar|exhibir|coleccion)/.test(t)) { if (S.who === "regalo") S.likes = "casa"; else { S.use = "casa"; S.who = S.who || "yo"; } }
       if (/ama los animales|animales en general|mamifer/.test(t)) { S.interest.push("mamiferos"); if (S.who === "regalo") S.likes = S.likes || "animales"; }
@@ -294,7 +304,7 @@
         : S.who === "ciencia" || S.use === "estudio" ? "science"
         : S.use === "casa" ? "home"
         : r.p.cat === "optica" ? (S.level === "inicio" ? "binos_start" : /vortex/.test(r.p.handle) ? "binos_pro" : null)
-        : S.use === "campo" && r.p.cat === "guias" ? (window.REGIONS.some((x) => x.guide === r.p.handle) ? "region" : r.p.handle === "guia-de-campo-aves-de-colombia" ? (S.level === "inicio" ? "start" : "pro") : null) : null;
+        : S.use === "campo" && r.p.cat === "guias" ? (window.REGIONS.some((x) => x.guide === r.p.handle) ? (S.level === "inicio" ? "region" : null) : r.p.handle === "guia-de-campo-aves-de-colombia" ? (S.level === "inicio" ? "start" : "pro") : null) : null;
       const tale = S.felt.sick || opt.noStory ? "" : story(sk);
       const lead = intro || (S.rel && S.who === "regalo" ? pick("rec_rel", [`Para ${S.rel} te recomiendo`, `Para ${S.rel} iría por`]) : pick("rec_intro", ["Te recomiendo", "Yo iría por", "La indicada es"]));
       const b1 = `${lead} ${T1(r.p)} · ${price(r.p)}${g ? " + obsequio 🎁" : ""}\n${r.why.replace(/^./, (c) => c.toUpperCase())}.`;
@@ -305,13 +315,21 @@
     }
     /** Respuesta directa corta + la siguiente pregunta (o la recomendación si ya hay datos). */
     function answerThenProbe(info, prods) {
-      if (ready() && !S.recommended) { const ms = recommendMsg(null, { noStory: true }); ms[0].text = info + "\n" + ms[0].text; if (ms[0].text.length > 240) return [{ text: info, products: prods }, ...ms].slice(0, 3); return ms; }
+      if (ready() && !S.recommended) {
+        const ms = recommendMsg(null, { noStory: true });
+        // si el dato + la recomendación no caben en una burbuja, la recomendación ya nombra el producto: va sola
+        if ((info + ms[0].text).length <= 230) ms[0].text = info + "\n" + ms[0].text;
+        return ms;
+      }
       const k = nextQ(); const a = ask(k);
       const p = (prods && prods[0]) || (S.product && byH[S.product]);
-      return { text: info + (a ? "\n" + a.q : ""), products: prods, chips: withFaq(a ? a.chips.slice(0, 3) : close(), p) };
+      // sin pregunta de descubrimiento pendiente: siempre cerrar con una pregunta que avance la venta
+      const q2 = a ? a.q : S.city ? closeQ() : "¿A qué ciudad te la enviaríamos?";
+      if (!a) S.lastQ = S.city ? "closing" : "city";
+      return { text: info + "\n" + q2, products: prods, chips: withFaq(a ? a.chips.slice(0, 3) : S.city ? close() : Q.city.chips, p) };
     }
     function captureNudge(out) {
-      if (S.phone || S.phoneAsked || channel !== "web" || S.turns < 4 || out.flat().length > 1) return;
+      if (S.phone || S.phoneAsked || channel !== "web" || S.turns < 4 || out.flat().length > 1 || out.flat().some((m) => /¿/.test(m.text))) return;
       S.phoneAsked = true;
       out.push({ text: `¿Te mando esto por WhatsApp con fotos y el link${nm()}? 📲`, chips: ["Te dejo mi número", "Sigamos aquí"] });
     }
@@ -346,10 +364,20 @@
     }
 
     function reply(raw) {
-      const t = norm(raw); S.turns++;
+      let t = norm(raw); S.turns++; S.fu = 0; // el cliente respondió: se reinicia el ciclo de seguimientos
+      /* Mensajes mínimos ("sí", "ok", "👍", "dale"): se leen según lo último que preguntó Ensi */
+      let tiny = t.replace(/[^a-z0-9ñ ]/g, "").trim();
+      let YES = /^(si+|sip|claro|dale|ok+|okay|listo|de una|bueno|va|perfecto|me parece|vale|hagamosle|obvio|por supuesto|si por favor|si porfa|si senor|si senora|claro que si)$/.test(tiny) || /^[👍👌🙌✅🤝]+$/u.test(raw.trim());
+      const NO = /^(no+|nop|nel|todavia no|aun no|ahora no|nada|no por ahora)$/.test(tiny);
+      // el "sí" responde a la pregunta de cierre: se ejecuta la acción (y ya no se trata como "sí" ambiguo)
+      if (YES && S.lastQ === "closing" && S.product) { t = channel === "web" ? "agregala al carrito" : "enviame el link de pago"; YES = false; }
+      if (YES && S.lastQ === "combo") { t = "si"; YES = false; }
+      if (YES && S.lastQ === "upsell") { t = "sumalo"; YES = false; }
+      tiny = t.replace(/[^a-z0-9ñ ]/g, "").trim();
+      const prevCity = S.city;
       const out = [];
       const nameM = raw.match(/(?:me llamo|mi nombre es|soy)\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)/i);
-      if (nameM && !/^(de|el|la|un|una|biologo|biologa|estudiante|docente|profesor|profesora|nuevo|nueva|guia|principiante)$/i.test(nameM[1])) S.name = nameM[1][0].toUpperCase() + nameM[1].slice(1).toLowerCase();
+      if (nameM && !/^(de|del|el|la|un|una|biologo|biologa|biólogo|bióloga|estudiante|docente|profesor|profesora|nuevo|nueva|guia|guía|principiante|profesional|experto|experta|aficionado|aficionada|pajarero|pajarera|amante|fan|mama|mamá|papa|papá|abuelo|abuela)$/i.test(nameM[1])) S.name = nameM[1][0].toUpperCase() + nameM[1].slice(1).toLowerCase();
       const phoneM = raw.replace(/[\s-]/g, "").match(/(?:\+?57)?(3\d{9})/);
       if (phoneM) {
         S.phone = "+57" + phoneM[1];
@@ -371,11 +399,13 @@
       readSlots(t, raw);
       const changed = snap !== JSON.stringify([S.who, S.use, S.level, S.where, S.likes, S.age, S.region, [...new Set(S.interest)].join()]);
       const emp = feel(t); if (emp) S._emp = emp;
+      S._cityNew = city && city.c !== prevCity ? city.c : null; // ciudad mencionada por primera vez: se reconoce siempre
       if (!S.product && S.adProduct && byH[S.adProduct]) S.product = S.adProduct;
       const cur = S.product && byH[S.product];
 
       /* 0. visitantes que escriben en inglés (vistos en la bandeja real) */
       const EN = /\b(hello|hi there|thank you|thanks|i want|i would like|price|how much|book|guide|shipping|buy|english)\b/.test(t) && !/\b(hola|gracias|quiero|precio|libro|guia|envio)\b/.test(t);
+      if (!EN && S.lang === "en" && /\b(hola|gracias|quiero|precio|libro|guia|envio|para|que|es|de|si|no|cuanto|ciudad|eres|un|una|el|la|los|las|con|por|como|donde|cual|tienen|hay|mi|tu|soy|muy|caro|vale|regalo)\b/.test(t)) S.lang = null;
       if (EN) {
         const f = byH["guia-field-guide-to-the-birds-of-colombia"]; S.product = f.handle; S.lang = "en";
         if (/thank/.test(t) && S.turns > 1) { out.push({ text: `You're welcome! 🐦 Anything else I can help you with?`, chips: ["Shipping", "Talk to an advisor"] }); return out; }
@@ -387,19 +417,115 @@
         out.push({ text: /gift/.test(t) ? `Lovely! 🎁 It ships with a gift card and no price. Where should we send it?` : `Great! 🐦 Where should we ship it? You can also pick it up in Cali or Bogotá.`, products: [f], chips: ["Bogotá", "Cali", "Other city"] });
         return out;
       }
+      if (S.lang === "en") {
+        const f = byH["guia-field-guide-to-the-birds-of-colombia"];
+        if (/advisor|agent|human|person|someone/.test(t)) { S.handoff = true; out.push({ text: `Of course! I'll pass you to an advisor with a summary, so you don't repeat anything 💚`, cta: "wa" }); return out; }
+        if (city) { S.lastQ = "closing"; out.push({ text: `Perfect! It ships to ${cityN()} in ${isMain(S.city) ? "1–3" : "3–6"} business days 🚚 Shall I send you the payment link?`, chips: ["Payment link", "Talk to an advisor"] }); return out; }
+        if (/payment|pay|link|card|buy/.test(t)) { out.push({ text: `Here you go 👉 ensifera.co/checkout/${f.handle}\nYou can pay by card or PSE 🔒 Anything else I can help with?`, chips: ["Thanks", "Talk to an advisor"] }); return out; }
+        if (/shipping|deliver|ship/.test(t)) { out.push({ text: `We ship all over Colombia, free to main cities 🚚 Which city should we send it to?`, chips: ["Bogotá", "Cali", "Other city"] }); return out; }
+        if (/other city/.test(t)) { out.push({ text: `Sure! Just type the city and I'll confirm the delivery time 🙂`, chips: ["Bogotá", "Medellín"] }); return out; }
+        if (!/[áéíóúñ¿¡]/.test(raw) && !/\b(hola|gracias|quiero|precio|libro|guia|para|que|es|si|no)\b/.test(t)) { out.push({ text: `Happy to help! 🐦 Would you like me to connect you with an English-speaking advisor?`, chips: ["Talk to an advisor", "Payment link"] }); return out; }
+      }
       /* 1. relevos y casos sensibles */
-      if (I.complaint.test(t)) { out.push({ text: `Uy, lo siento mucho${nm()} 🙏 Te paso con el equipo con prioridad. ¿Me das tu número de pedido?`, cta: "wa" }); return out; }
-      if (I.human.test(t) && !/link/.test(t)) { out.push({ text: `¡Claro${nm()}! Te paso con un asesor y le dejo el resumen, para que no repitas nada 💚`, cta: "wa" }); return out; }
+      if (I.complaint.test(t)) { S.handoff = true; out.push({ text: `Uy, lo siento mucho${nm()} 🙏 Te paso con el equipo con prioridad. ¿Me das tu número de pedido?`, cta: "wa" }); return out; }
+      if (I.human.test(t) && !/link/.test(t)) { S.handoff = true; out.push({ text: `¡Claro${nm()}! Te paso con un asesor y le dejo el resumen, para que no repitas nada 💚`, cta: "wa" }); return out; }
       if (I.wholesale.test(t)) { out.push({ text: `¡Qué bien! Hay condiciones para compras por cantidad. ¿Cuántas unidades y de qué títulos?`, cta: "wa" }); return out; }
       if (I.tours.test(t)) { out.push({ text: `Las salidas las organiza Ensifera Nature en Cali (4,9★). Te conecto con el equipo 🙌 ¿Ya tienes guía para el tour?`, cta: "wa", chips: ["Aún no", "Sí, ya tengo"] }); return out; }
 
+      /* 1b. honestidad: Ensi es un asistente virtual (cálido, pero nunca se hace pasar por humano) */
+      if (/\b(eres|es|sos) (un |una )?(bot|robot|maquina|ia|inteligencia artificial|persona|humano|humana|real)\b|con quien hablo|quien eres|quien me atiende|hablo con (una persona|alguien|un humano)/.test(t)) {
+        out.push({ text: `Soy Ensi, el asistente virtual de Ensifera 🐦 Te respondo al instante y, si prefieres, te paso con un asesor del equipo.\n¿En qué te ayudo?`, chips: ["Sigamos contigo", "Hablar con un asesor"] });
+        S.lastQ = null; return out;
+      }
+      /* 1c. conversación humana: lo que el cliente dice, aunque sea mínimo, tiene respuesta y seguimiento */
+      const guideAsk = () => ask(nextQ() || (S.recommended ? "city" : "who"));
+      const reAsk = (q) => (q && Q[q] ? ask(q) : guideAsk());
+      // saludo a mitad de conversación: se devuelve el saludo y se retoma donde íbamos
+      if (S.greeted && /^(hola+|holi|hey|buenas|buenas tardes|buenas noches|buenos dias|buen dia|que tal|hola de nuevo|ola)$/.test(tiny)) {
+        const a = prevQ && Q[prevQ] ? ask(prevQ) : S.recommended && S.product ? { q: closeQ(), chips: close(byH[S.product]) } : null;
+        out.push(a ? { text: `${hello(t)} de nuevo${nm()}! 😊 Sigamos: ${low(a.q)}`, chips: a.chips } : { text: `${hello(t)}${nm()}! 😊 Cuéntame, ¿en qué te puedo ayudar?`, chips: ["Busco un regalo", "Precios y envíos", "Ayúdame a elegir"] });
+        return out;
+      }
+      if (/^tengo otra pregunta$|^otra pregunta$|^una pregunta$|^primero una pregunta$/.test(tiny)) { const p = S.product && byH[S.product]; const fl = p ? faqList(p).filter((x) => !S.faqSeen.includes(x.k)).slice(0, 3).map((x) => x.label) : []; out.push({ text: `¡Claro! Cuéntame, ¿cuál es tu pregunta? 😊`, chips: fl.length ? fl : ["Envíos", "Pagos", "Hablar con un asesor"] }); return out; }
+      if (/^otra ciudad$|^otro municipio$|^other city$/.test(tiny) && S.lang !== "en") { S.lastQ = "city"; out.push({ text: `¡Claro! ¿Cuál es tu ciudad o municipio? Escríbela y te confirmo el envío 🚚`, chips: ["Barranquilla", "Bucaramanga", "Pereira"] }); return out; }
+      if (/^todo claro$|^todo bien$|^nada mas$|^eso es todo$/.test(tiny)) { out.push({ text: `¡Qué bueno${nm()}! 💚 Gracias por escribirnos. ¿Te dejo guardado lo que vimos?`, chips: S.product ? ["Sí, guárdalo", "No hace falta"] : ["Tengo otra pregunta"] }); S.lastQ = S.product ? "save" : null; return out; }
+      if (I.price.test(t) && !S.product && !prods[0] && !/(guia|guias|aves|libro|libros|mamifer|binocular)/.test(t)) { out.push({ text: `¡Con gusto! 😊 Las guías regionales están desde ${fmt(69800)} y la Guía de campo de las Aves en ${fmt(byH["guia-de-campo-aves-de-colombia"].price)} con obsequio 🎁\n¿Cuál te interesa?`, chips: ["Guía de campo de las aves", "Las Aves más Hermosas", "Guía de mamíferos"] }); S.lastQ = null; return out; }
+      if (/^ya pague$|^listo ya pague$|^ya lo pague$/.test(tiny)) { S.handoff = true; out.push({ text: `¡Qué alegría${nm()}! 🙌 Apenas se confirme te escribimos con el número de guía 🚚 ¡Gracias por elegir Ensifera! 💚`, chips: ["Gracias"] }); return out; }
+      if (/^tuve un problema|no me deja pagar|me rechazo|rechazado|no pude pagar/.test(tiny)) { out.push({ text: `Uy, lo resolvemos 🙏 Puedes intentar con PSE o Nequi, o pagar contra entrega. ¿Cuál prefieres?`, chips: ["PSE", "Nequi", "Contra entrega"] }); return out; }
+      if (/^espero al asesor$/.test(tiny)) { out.push({ text: `¡Perfecto! 🙌 Ya viene en camino. Si mientras tanto te surge algo, aquí estoy 💚`, chips: ["Tengo otra pregunta"] }); return out; }
+      if (/^(si )?(sigamos|sigamos (aqui|contigo|por aqui)|contigo|retomemos|retomar|continuemos|sigo aqui)$/.test(tiny)) { const a = S.recommended && S.product ? { q: closeQ(), chips: close(byH[S.product]) } : guideAsk(); out.push({ text: `¡Con gusto${nm()}! 😊 ${a.q}`, chips: a.chips }); return out; }
+      if (/^(chao|chau|adios|bye|hasta luego|hasta pronto|nos vemos|manana te escribo|luego te escribo|despues te escribo|te escribo luego|te escribo manana|ok gracias|listo gracias|bueno gracias|gracias chao|sigo aqui luego|todo claro gracias)\b/.test(tiny)) {
+        S.lastQ = "save";
+        out.push({ text: `¡Con mucho gusto${nm()}! 💚 Aquí estaré cuando quieras.${S.product ? ` ¿Te dejo guardado lo que vimos para retomarlo fácil?` : " ¡Que tengas un lindo día! 🐦"}`, chips: S.product ? ["Sí, guárdalo", "No hace falta"] : ["Tengo otra pregunta"] });
+        return out;
+      }
+      if (S.lastQ === "save" && (YES || /guardalo|guardalo/.test(tiny))) { S.lastQ = null; out.push({ text: channel === "web" ? `¡Listo, guardado! 🙌 Si me dejas tu WhatsApp te mando el resumen con fotos 📲` : `¡Listo, te lo dejo guardado! 🙌 Cuando quieras me escribes y seguimos 💚`, chips: channel === "web" ? ["Te dejo mi número", "Así está bien"] : ["Gracias"] }); return out; }
+      if (S.lastQ === "save" && (NO || /no hace falta|asi esta bien/.test(tiny))) { S.lastQ = null; out.push({ text: `¡Perfecto! Gracias por escribirnos 💚 Aquí estoy si te surge cualquier duda.`, chips: ["Tengo otra pregunta"] }); return out; }
+      if (/^(ja|je|ji|js)+$|^(jaja|jeje|jiji|lol|xd+)/.test(tiny)) { const a = reAsk(prevQ); out.push({ text: `😄 ${a.q}`, chips: a.chips }); return out; }
+      if (/(celular|ropa|zapato|comida|carro|moto|computador|televisor|perfume|maquillaje|cerveza|medicamento|muebles|juguetes de)/.test(t) && !prods[0]) {
+        out.push({ text: `Uy, eso no lo manejamos 😅 Lo nuestro son guías y libros de naturaleza, binoculares y cartillas para niños 📚\n¿Buscas algo para ti o para regalar?`, chips: Q.who.chips }); S.lastQ = "who"; return out;
+      }
+      if (/(aburrid|no tengo nada que hacer|que hago hoy|que plan)/.test(t)) {
+        S.who = S.who || "yo"; S.use = S.use || "campo"; S.lastQ = "level";
+        out.push({ text: `¡Te tengo un plan! 🌿 Salir a ver aves es de lo más relajante, y Colombia tiene más especies que cualquier otro país.\n¿Alguna vez has salido a pajarear?`, chips: ["Nunca", "Alguna vez", "Sí, seguido"] }); return out;
+      }
+      if (S.lastQ === "level" && /^(nunca|alguna vez|pocas veces|si seguido|seguido)$/.test(tiny)) S.level = /seguido/.test(tiny) ? "experto" : "inicio";
+      // avistamiento: "vi un colibrí", "tengo un barranquero en el patio", "¿qué pájaro es…?" → curiosidad + puente a la guía
+      const BIRD = /(colibri|tucan|loro|guacamaya|barranquero|azulejo|toche|garza|carpintero|buho|lechuza|tangara|canario|mirla|pajarito|pajaro|ave|aves|perico|gavilan|aguila|halcon|pava|paloma|golondrina|chamon|cucarachero|sirirí|siriri)/;
+      if (BIRD.test(t) && /(vi un|vi una|vimos|tengo un|tengo una|hay un|hay una|llega(n)? a mi|en mi (ventana|patio|jardin|casa|balcon|finca)|que (pajaro|ave) es|como se llama (el|este|ese) (pajaro|ave)|identificar (un|este|ese))/.test(t)) {
+        S.who = S.who || "yo"; S.use = S.use || "campo"; S.interest.push("aves"); S.sighting = true;
+        const fact = /colibri/.test(t) ? "Colombia es de los países con más colibríes del mundo 💚" : /barranquero/.test(t) ? "El barranquero es de las aves más bonitas, con su cola en forma de raqueta 💚" : /tucan/.test(t) ? "Los tucanes son un espectáculo 🤩" : /(loro|guacamaya|perico)/.test(t) ? "¡Loros y guacamayas son pura alegría! 🦜" : /azulejo|mirla|toche|tangara/.test(t) ? "Es de los visitantes más lindos de los jardines 💚" : "Ver aves desde casa es de los planes más lindos 💚";
+        const curious = /que (pajaro|ave) es|como se llama|identificar/.test(t);
+        if (!S.city) { S.lastQ = "city"; out.push({ text: `${curious ? "¡Me encanta que preguntes! 😊 Por la descripción pueden ser varias especies." : "¡Qué maravilla! 😍 " + fact}\n¿En qué ciudad lo viste? Te digo con qué guía lo identificas.`, chips: ["Bogotá", "Medellín", "Cali", "Otra ciudad"] }); return out; }
+        const reg = findRegion(norm(S.city)), gp = byH[(reg && reg.guide) || "guia-de-campo-aves-de-colombia"];
+        S.product = gp.handle; S.userProduct = gp.handle; S.lastQ = "level";
+        out.push({ text: curious ? "¡Buena pregunta! 😊" : `¡Qué maravilla! 😍 ${fact}` });
+        out.push({ text: `Con ${T1(gp)} lo identificas fácil: ${short(gp)}.\n¿Ya pajareas o es tu primer avistamiento?`, products: [gp], chips: ["Es mi primera vez", "Ya pajareo"] });
+        return out;
+      }
+      if (S.sighting && city && prevQ === "city") {
+        const reg = findRegion(norm(city.c)), gp = byH[(reg && reg.guide) || "guia-de-campo-aves-de-colombia"];
+        S.product = gp.handle; S.userProduct = gp.handle; S.lastQ = "level"; S.sighting = false;
+        out.push({ text: `¡${cityN()} tiene aves hermosas! 🐦 Con ${T1(gp)} lo identificas: ${short(gp)}.\n¿Ya pajareas o es tu primer avistamiento?`, products: [gp], chips: ["Es mi primera vez", "Ya pajareo"] });
+        return out;
+      }
+      // elección de medio de pago (botones): respuesta concreta, no repetir la lista
+      if (/^(a )?cuotas$|^addi$|^pagar a cuotas$/.test(tiny)) { const a = S.product ? null : guideAsk(); out.push({ text: `¡Claro! Con Addi pagas a cuotas y la aprobación es en minutos 💳 ${a ? a.q : S.city ? closeQ() : "¿A qué ciudad te lo enviamos?"}`, chips: a ? a.chips : S.city ? close(byH[S.product]) : Q.city.chips }); return out; }
+      if (/^(tarjeta|pse|tarjeta o pse|nequi|transferencia|llave|bancolombia|daviplata)$/.test(tiny)) { const a = S.product ? null : guideAsk(); out.push({ text: `¡Perfecto! En el link de pago eliges ${tiny === "tarjeta o pse" ? "tarjeta o PSE" : tiny} y queda seguro 🔒 ${a ? a.q : S.city ? closeQ() : "¿A qué ciudad te lo enviamos?"}`, chips: a ? a.chips : S.city ? close(byH[S.product]) : Q.city.chips }); return out; }
+      if (/^(contra ?entrega|si,? contra ?entrega|pago contra ?entrega)$/.test(tiny)) { out.push({ text: `¡Claro! 💵 En ciudades principales pagas al recibir. ${S.city ? `A ${cityN()} aplica 🙌 ${S.product ? closeQ() : guideAsk().q}` : "¿A qué ciudad te lo enviamos?"}`, chips: S.city ? (S.product ? close(byH[S.product]) : Q.who.chips) : Q.city.chips }); if (!S.city) S.lastQ = "city"; return out; }
+      // sí / no / mensajes ilegibles, según la pregunta pendiente (los flujos con manejo propio siguen abajo)
+      const own = ["inside", "upsell", "combo", "price_why", "doubt", "competitor", "save"].includes(prevQ);
+      const lettersOnly = tiny.replace(/ /g, "");
+      const gib = !prods[0] && !city && !YES && !NO && !own && (lettersOnly.length === 0 || (lettersOnly.length <= 2 && !/^\d+$/.test(lettersOnly)) || /^(asd|qwe|zxc|sdf|hjk|xd)/.test(lettersOnly) || /^[bcdfghjklmnpqrstvwxz]{5,}$/.test(lettersOnly));
+      if (gib && !(prevQ === "age" && /\d/.test(t))) {
+        const a = prevQ && Q[prevQ] ? ask(prevQ) : null;
+        out.push(a ? { text: `${pick("huh", ["Perdona, no te entendí bien 😅", "Uy, creo que se cortó el mensaje 😅", "Disculpa, no alcancé a entender 🙈"])} ${a.q}`, chips: a.chips } : { text: pick("huh0", ["¿Me cuentas un poquito más? 😊 Te ayudo con precios, envíos o a elegir el libro ideal.", "Estoy para ayudarte 😊 Cuéntame qué buscas y te oriento."]), chips: ["Busco un regalo", "Precios y envíos", "Ayúdame a elegir"] });
+        return out;
+      }
+      if (/^(mmm+|hmm+|no se|no estoy seguro|no estoy segura|ni idea|no se cual)$/.test(tiny) && !own) { if (prevQ === "closing") { S.lastQ = "doubt"; out.push({ text: `¡Sin afán! 😊 ¿Hay algo que te haga dudar? A veces lo resolvemos en un minuto.`, chips: ["El precio", "Si le va a gustar", "Comparar con otra", "Nada, solo lo pienso"] }); return out; } const a = reAsk(prevQ); out.push({ text: `¡Sin afán, te ayudo! 😊 ${a.q}`, chips: a.chips }); return out; }
+      // después de pasar con un humano, un "ok"/"sí" no reabre la venta
+      if (S.handoff && (YES || NO || gib)) { out.push({ text: `¡Gracias${nm()}! 🙏 El equipo ya tiene tu caso y te escribe pronto. Si quieres agilizar, compárteme el número de pedido o el celular de la compra.`, chips: ["Tengo otra pregunta"] }); return out; }
+      if ((YES || /^(me gusta|me encanta|esta lindo|esta linda|que bonito|que bonita|super|genial|me sirve)$/.test(tiny)) && !own && !(prevQ === "level" && S.level)) {
+        if (S.recommended && S.product && !["who", "likes", "use", "level", "age", "where"].includes(prevQ)) { S.lastQ = S.city ? "closing" : "city"; out.push({ text: `¡Qué bueno! 🙌 ${S.city ? closeQ() : "¿A qué ciudad te lo enviamos?"}`, chips: S.city ? close(byH[S.product]) : Q.city.chips }); return out; }
+        if (prevQ === "city") { out.push({ text: `¡Genial! ¿En qué ciudad estás? 😊`, chips: Q.city.chips }); return out; }
+        if (prevQ && Q[prevQ]) { S.ambig = (S.ambig || 0) + 1; const a = ask(prevQ); out.push({ text: S.ambig > 1 ? `¡Dale! Tócame una opción y seguimos 👇` : `¡Genial! 😊 Para recomendarte bien: ${low(a.q)}`, chips: a.chips }); return out; }
+        const a = guideAsk(); out.push({ text: `¡Perfecto! 🙌 ${a.q}`, chips: a.chips }); return out;
+      }
+      if (NO && !own) {
+        if (prevQ === "closing") { S.lastQ = "doubt"; out.push({ text: `¡Tranquilo, sin presión! 😊 ¿Hay algo que te haga dudar? A veces lo resolvemos en un minuto.`, chips: ["El precio", "Si le va a gustar", "Comparar con otra", "Nada, solo lo pienso"] }); return out; }
+        if (prevQ === "who" || prevQ === "likes" || prevQ === "use") { S.lastQ = null; out.push({ text: `¡Sin problema! Cuéntame qué estás buscando y te oriento 😊`, chips: ["Busco un regalo", "Precios y envíos", "Ayúdame a elegir"] }); return out; }
+      }
+      if (/^(precios y envios|envios y pagos)$/.test(tiny)) t = "envios";
+      if (/^(la |una )?guia( de aves| de campo| de pajaros)?$/.test(tiny) && !prods[0]) { prods = [byH["guia-de-campo-aves-de-colombia"]]; S.product = prods[0].handle; S.userProduct = prods[0].handle; }
+      if (/^(el |un )?libro$/.test(tiny) && !prods[0] && !S.product) { out.push({ text: `¡Con gusto! ¿Cuál libro te interesa? 📚`, chips: ["Guía de campo de las aves", "Las Aves más Hermosas", "Guía de mamíferos"] }); return out; }
+      if (prevQ === "likes" && /^(libros?|libro bonito|libros lindos|leer|lectura)$/.test(tiny)) S.likes = "casa";
       /* 2a. PRIMER mensaje que llega de Click to WhatsApp (texto prellenado del anuncio:
          "Quiero el libro de las Aves más hermosas", "Quiero más información", "Precio?").
          Nunca se queda sin respuesta: saludo cálido + qué es + precio/obsequio/envío
          (respuesta directa) + UNA pregunta para entender para quién es. */
       const strong = /(deseo adquirir|quiero adquirir|quiero comprar|deseo comprar|me interesa comprar|me (lo|la) llevo|lo quiero ya|la quiero ya|quiero pedir(lo|la)?)/.test(t);
       const soft = /(quiero|me interesa|info|informacion|mas detalles|vi (el|su|este|un|una) (anuncio|video|post|publicacion|reel)|precio|cuanto|disponible|tienen|hay )/.test(t);
-      if ((S.turns === 1 || (S.ctwaPending && prods[0])) && !strong && (soft || prods[0] || I.greet.test(t)) && S.entry === "ad" && !(S.adIntro && !prods[0] && !/(info|informacion|detalles|me interesa)/.test(t))) {
+      if ((S.turns === 1 || (S.ctwaPending && prods[0])) && !strong && (soft || prods[0] || I.greet.test(t)) && S.entry === "ad" && channel === "whatsapp" && !(S.adIntro && !prods[0] && !/(info|informacion|detalles|me interesa)/.test(t))) {
         S.ctwaPending = false;
         const hi = S.turns === 1 ? `${hello(t)}${nm()}! 👋 Soy Ensi, de Ensifera Editores 🐦` : "¡Buenísima elección! 🙌";
         if (S.adIntro && cur) {
@@ -440,14 +566,15 @@
         return out;
       }
       /* 2c. cliente orgánico que pide "información" sin decir qué busca: orientar con calidez */
-      if (S.entry !== "ad" && !prods[0] && !cur && /(info|informacion|catalogo|que (libros|productos) (tienen|manejan|venden)|que venden|que tienen)/.test(t)) {
+      if ((/(catalogo|que (libros|productos) (tienen|manejan|venden)|que venden|que mas tienen|otras opciones|que otros)/.test(t) && !prods[0]) || (S.entry !== "ad" && !prods[0] && !cur && /(info|informacion|que tienen)/.test(t))) {
         out.push({ text: `¡Con mucho gusto! Tenemos guías de campo, libros de colección y cartillas para niños 📚\n¿Qué estás buscando?`, chips: ["Guías de campo", "Libros para regalar", "Para niños"] });
         S.lastQ = "who"; return out;
       }
       /* 2. acciones de compra */
-      if (/te dejo mi numero|mi numero es|mi whatsapp/.test(t)) { out.push({ text: `¡Perfecto! Escríbelo aquí (10 dígitos, ej. 300 123 4567) 📲` }); return out; }
+      if (/te dejo mi numero|mi numero es|mi whatsapp/.test(t)) { out.push({ text: `¡Perfecto! ¿Me lo escribes aquí? (10 dígitos, ej. 300 123 4567) 📲`, chips: ["Mejor sigamos aquí"] }); return out; }
       if (/(agregala|agregalo|agregarla|agregarlo|al carrito|anadir)/.test(t) && cur && S.lastQ !== "upsell") {
         const u = upsellFor(cur);
+        S.cartAdded = true;
         if (!u) { out.push({ text: `¡Hecho! Ya está en tu carrito 🛒 ¿Vamos a pagar?`, action: { type: "add", handle: cur.handle }, chips: ["Ir a pagar"] }); return out; }
         out.push({ text: `¡Hecho! Ya está en tu carrito 🛒`, action: { type: "add", handle: cur.handle } });
         out.push({ text: `${upsellLine(u)} ¿Te lo sumo?`, products: [u.p], chips: ["Sí, súmalo", "Ya lo tengo", "Ir a pagar"] });
@@ -468,16 +595,17 @@
       }
       if (/ir a pagar|link de pago|envia(me)? el link|pagar ya|terminar (la )?compra/.test(t)) {
         S.lastQ = null;
+        if (channel === "web") S.checkout = true;
         if (channel === "web") out.push({ text: `¡Vamos! 🙌 Son 3 pasos y ves el envío exacto antes de pagar.`, action: { type: "checkout", handle: cur && cur.handle } });
         else {
-          const u = S.city && !S.offered.length && upsellFor(cur);
+          const u = S.city && !S.offered.length && upsellFor(cur); S.linkSent = true;
           out.push({ text: `¡Genial${nm()}! Tu link de pago seguro 👇\nensifera.co/checkout/${cur ? cur.handle : "carrito"}${S.city ? "" : "\n¿A qué ciudad lo enviamos?"}`, chips: u ? undefined : S.city ? ["Prefiero contra entrega", "Gracias"] : Q.city.chips });
           if (u) out.push({ text: `${upsellLine(u)} ¿Te lo sumo al link?`, products: [u.p], chips: ["Sí, súmalo", "Así está bien"] });
         }
         return out;
       }
-      if (/contra ?entrega/.test(t) && /(prefiero|quiero|si|pagar)/.test(t)) { out.push({ text: `¡Claro! 💵 Para programarlo necesito nombre, cédula, dirección con barrio y correo.` }); return out; }
-      if (/(por dentro|interior|fotos|ver paginas|como es)/.test(t) && cur) { out.push({ text: `¡Mira! 👇 ${cur.cat === "guias" ? "Cada especie con ilustración, mapa y datos en la misma página." : "Fotos a página completa, para hojear y disfrutar."}\n¿Es lo que tenías en mente?`, products: [cur], chips: ["Me encanta", "Tengo una duda", "Muéstrame otra opción"] }); S.lastQ = "inside"; return out; }
+      if (/contra ?entrega/.test(t) && /(prefiero|quiero|si|pagar)/.test(t)) { out.push({ text: `¡Claro! 💵 Para programarlo necesito nombre, cédula, dirección con barrio y correo. ¿Me los compartes?`, chips: ["Prefiero pagar en línea"] }); return out; }
+      if (/(por dentro|interior|fotos|ver paginas|como es)/.test(t) && cur) { out.push({ text: `¡Mira! 👇 ${cur.cat === "guias" ? "Cada especie con ilustración, mapa y datos en la misma página." : cur.cat === "ninos" ? "Dibujos grandes para colorear, con el nombre de cada animal." : cur.cat === "optica" ? "Te dejo las fotos y las especificaciones en la ficha." : cur.cat === "accesorios" ? "Fichas de identificación y páginas para tus registros." : "Fotos a página completa, para hojear y disfrutar."}\n¿Es lo que tenías en mente?`, products: [cur], chips: ["Me encanta", "Tengo una duda", "Muéstrame otra opción"] }); S.lastQ = "inside"; return out; }
       if (prevQ === "inside" && cur) {
         if (/(me encanta|me gusta|lindo|linda|hermos|perfect|es lo que|justo|genial|si\b)/.test(t)) { S.recommended = S.recommended || cur.handle; S.lastQ = "closing"; out.push({ text: `¡Qué bueno que te gustó! 😍 ${S.city ? closeQ() : "¿A qué ciudad te la enviamos?"}`, products: [cur], chips: S.city ? close(cur) : Q.city.chips }); return out; }
         if (/duda/.test(t)) { const fl = faqList(cur).filter((f) => !S.faqSeen.includes(f.k)).slice(0, 3).map((f) => f.label); out.push({ text: `¡Claro! ¿Cuál es tu duda? 👇`, chips: fl.length ? fl : ["Envíos", "Pagos"] }); S.lastQ = null; return out; }
@@ -587,7 +715,15 @@
         return out;
       }
       if (I.compare.test(t) && !prods[0]) { const a = ask(nextQ() || "who"); out.push({ text: `¡Te ayudo! Más que la “mejor”, buscamos la indicada para ti. ${a.q}`, chips: a.chips }); return out; }
-      if (budget) { S.budget = budget; out.push(answerThenProbe(`Con ${fmt(budget)} hay muy buenas opciones 👌`)); return out; }
+      if (budget) {
+        S.budget = budget;
+        // con el presupuesto se propone algo concreto que SÍ alcance (lo mejor dentro del monto)
+        const pref = S.who === "regalo" ? ["mesa", "guias"] : S.who === "nino" ? ["ninos", "optica"] : ["guias", "mesa"];
+        const pool = CAT.filter((p) => p.price <= budget && p.cat !== "optica" || (p.cat === "optica" && p.price <= budget && S.interest.includes("binos"))).sort((a, b) => b.price - a.price);
+        const top = pref.map((c) => pool.find((p) => p.cat === c)).find(Boolean) || pool[0];
+        if (top) { S.product = top.handle; S.userProduct = top.handle; }
+        out.push(answerThenProbe(top ? `Con ${fmt(budget)} te alcanza para ${T1(top)} · ${fmt(top.price)} 👌` : `Con ${fmt(budget)} te recomiendo nuestras cartillas (${fmt(24800)}) o la libreta de campo 👌`, top ? [top] : undefined)); return out;
+      }
 
       /* 5. mención de producto: 1 frase de valor + pregunta del porqué */
       if (prods[0]) {
@@ -614,16 +750,20 @@
       }
       if (I.thanks.test(t) && !changed) { out.push({ text: pick("thx", [`¡Con gusto${nm()}! ¿Te quedó alguna duda?`, `¡A ti! 💚 ¿Te guardo esto y te escribo por WhatsApp?`]), chips: ["¿Cómo es por dentro?", "Te dejo mi número", "Todo claro"] }); return out; }
       if (ready() && !S.recommended) { out.push(recommendMsg()); captureNudge(out); return out; }
-      if (ready() && S.recommended && changed) { out.push(recommendMsg(pick("rec2", ["Entonces mejor te recomiendo", "Con eso, iría por"]))); return out; }
+      if (ready() && S.recommended && changed) {
+        const r2 = decide();
+        if (r2.p && r2.p.handle === S.recommended) { const p = byH[S.recommended]; S.lastQ = S.city ? "closing" : "city"; out.push({ text: `${pick("same", ["¡Con eso confirmo que vas bien!", "¡Perfecto, sigue siendo la indicada!"])} 🙌 ${S.city ? closeQ() : "¿A qué ciudad te la enviamos?"}`, products: [p], chips: S.city ? close(p) : Q.city.chips }); return out; }
+        out.push(recommendMsg(pick("rec2", ["Entonces mejor te recomiendo", "Con eso, iría por"]))); return out;
+      }
       const k = nextQ();
       if (k && (S.who || S.use || S.likes || S.level)) { const a = ask(k); out.push({ text: `${pick("ack", ["¡Entiendo!", "¡Perfecto!", "¡Qué bien!", "Listo."])} ${a.q}`, chips: a.chips }); return out; }
 
       /* 7. cortesía y cierre de conversaciones que se apagan */
       if (I.greet.test(t)) {
-        if (S.greeted) { const a = ask(nextQ() || "who"); out.push({ text: `${hello(t)}! 😊 ¿En qué te puedo ayudar? ${a.q}`, chips: a.chips }); return out; }
+        if (S.greeted) { S.lastQ = null; out.push({ text: `${hello(t)}${nm()}! 😊 Cuéntame, ¿en qué te puedo ayudar?`, chips: S.product ? ["¿Cuánto vale con envío?", "¿Cómo es por dentro?", "Ayúdame a elegir"] : ["Busco un regalo", "Precios y envíos", "Ayúdame a elegir"] }); return out; }
         out.push(...welcome({}, t)); return out;
       }
-      if (nameM && S.name) { const a = ask(nextQ() || "who"); out.push({ text: `¡Mucho gusto, ${S.name}! ${a.q}`, chips: a.chips }); return out; }
+      if (nameM && S.name) { const a = ask(nextQ() || "who"); out.push({ text: `¡Mucho gusto${S.greeted ? ", " + S.name : ""}! ${a.q}`, chips: a.chips }); return out; }
       if (I.no.test(t)) { out.push({ text: `¡Sin problema! ¿Te ayudo con envíos, pagos o comparar?`, chips: ["Envíos", "Pagos", "Comparar"] }); return out; }
       const a = ask(nextQ() || "who");
       out.push({ text: `${pick("fb", ["Cuéntame un poquito más 🙂", "Para ayudarte bien:"])} ${a.q}`, chips: [...a.chips.slice(0, 2), "Hablar con un asesor"] });
@@ -644,8 +784,9 @@
       // pauta → saludo breve y directo (el cliente ya sabe a quién le escribe).
       if (!S.greeted && out[0] && S.lang !== "en") {
         const m = out[0], tn = norm(r);
-        if (!/^(¡?hola|¡buen|¡buenas|hi\b)/i.test(m.text)) {
-          if (S.entry === "ad") m.text = `${hello(tn)}${nm()}! 😊 ${m.text}`;
+        if (!/^(¡?hola|¡buen|¡buenas|hi\b)/i.test(m.text) && m.cta === "wa") m.text = `${hello(tn)}${nm()}! Soy Ensi, de Ensifera Editores. ${m.text}`; // queja o relevo: saludo sobrio
+        else if (!/^(¡?hola|¡buen|¡buenas|hi\b)/i.test(m.text)) {
+          if (S.entry === "ad") m.text = `${hello(tn)}${nm()}! ${/😊/.test(m.text) ? "" : "😊 "}${m.text}`;
           else {
             const g = `${hello(tn)}${nm()}! 😊 Gracias por escribir${channel === "whatsapp" ? " a Ensifera Editores" : "nos"}, soy Ensi 🐦`;
             if ((g + m.text).length <= 230) m.text = `${g}\n${m.text}`;
@@ -655,9 +796,61 @@
         }
       }
       S.greeted = true;
-      return out.map((m) => ((m.text = m.text.replace(/\n{2,}/g, "\n")), m));
+      // La ciudad que el cliente mencionó se reconoce siempre (aunque haya preguntado otra cosa)
+      if (S._cityNew && out[0] && out[0].cta !== "wa" && S.lang !== "en" && !out.some((m) => norm(m.text).includes(norm(cityN())))) {
+        const ack = isMain(S.city) ? `¡Qué bien, ${cityN()}! Allá el envío es gratis 🚚` : `¡Qué bien, ${cityN()}! Allá te llega en ${P.etaOther} 🚚`;
+        const m = out[0], orig = m.text;
+        // un "¡Entiendo!"/"¡Perfecto!" genérico se reemplaza por el reconocimiento de la ciudad
+        if (/^(¡(Entiendo|Perfecto|Qué bien|Genial|Listo)!|Listo\.)\s/.test(m.text)) m.text = m.text.replace(/^(¡(Entiendo|Perfecto|Qué bien|Genial|Listo)!|Listo\.)/, ack);
+        else { const g = m.text.match(/^(¡[^!¿]*!\s*(?:😊|👋)?)(?:\s|$)/); m.text = g && /hola|buen/i.test(g[1]) ? m.text.replace(g[1], g[1] + " " + ack) : ack + " " + m.text; }
+        if (m.text.length > 235) {
+          if (out.length === 1) { m.text = orig; out.unshift({ text: ack }); }            // reconocimiento en su propia burbuja
+          else { m.text = orig; out[1].text = out[1].text.length + ack.length < 230 ? `${ack}\n${out[1].text}` : out[1].text; }
+        }
+      }
+      S._cityNew = null;
+      // Nunca repetir textual el mensaje anterior: se reformula con naturalidad
+      out = out.map((m) => ((m.text = m.text.replace(/\n{2,}/g, "\n")), m));
+      const joined = out.map((m) => m.text).join("\n");
+      if (joined === S.lastOut) {
+        if (out.some((m) => m.cta === "wa")) out = [{ text: `Ya le dejé tu caso a un asesor 🙌 Te escribe en horario (${B.hours.split(" · ")[0]}). Mientras tanto, ¿te ayudo con algo más?`, chips: ["Sí, sigamos", "Espero al asesor"], cta: "wa" }];
+        else out[0].text = pick("rep", ["Cuando quieras 😊 ", "Sin afán 🙂 ", "Aquí sigo 😊 "]) + out[0].text.replace(/^(¡[^!]*!|[^\wáéíóúñ¿¡*]+)\s*/u, "").replace(/^[^\wáéíóúñ¿¡*]+\s*/u, "");
+      }
+      S.lastOut = out.map((m) => m.text).join("\n");
+      return out;
     }
-    return { reply: replyAll, welcome, state: S, channel };
+
+    /* ---- Seguimiento si el cliente no responde (10 min · 30 min · 1 h) ----
+       Cada uno aporta algo nuevo (dato, prueba social, fecha límite); nunca "¿sigues ahí?". */
+    function followUp(level) {
+      if (S.handoff || level < 1 || level > 3) return null;
+      if (S.lang === "en") { const en = ["Any questions about the Field Guide? I'm here to help 🐦", "Just so you know: we ship all over Colombia, or you can pick it up in Cali or Bogotá 🚚 Where should we send it?", "I'll keep this saved for you 💚 Would you like an advisor to message you on WhatsApp?"][level - 1]; S.fu = level; S.lastOut = en; return [{ text: en, chips: level === 3 ? ["Talk to an advisor", "Thanks"] : ["Shipping", "Talk to an advisor"] }]; }
+      const p = S.product && byH[S.product], g = gift(p), now = new Date();
+      const xmas = now.getMonth() === 11 && now.getDate() < 18;
+      let m;
+      if (level === 1) {
+        if (S.linkSent) m = { text: `¿Pudiste completar el pago${nm()}? 😊 Si tuviste cualquier inconveniente, te ayudo en un minuto.`, chips: ["Ya pagué", "Tuve un problema", "Prefiero contra entrega"] };
+        else if (S.checkout || S.cartAdded) m = { text: `Tu carrito quedó guardado 🛒 ¿Te ayudo a terminar la compra? Son 3 pasos y ves el envío exacto antes de pagar.`, chips: ["Ir a pagar", "Tengo otra pregunta"] };
+        else if (S.pendingUpsell && byH[S.pendingUpsell]) m = { text: `${nm() ? S.name + ", te" : "Te"} cuento que ${T1(byH[S.pendingUpsell])} sigue con el descuento de combo 🙌 ¿Te lo sumo o lo dejamos así?`, chips: ["Sí, súmalo", "Así está bien"] };
+        else if (p && S.recommended) m = { text: `Un dato por si te sirve 🙂 ${T1(p)} ${g ? `va con ${g} de obsequio 🎁` : "tiene envío gratis a ciudades principales 🚚"}. ${S.city ? closeQ() : "¿A qué ciudad te la enviaríamos?"}`, chips: S.city ? close(p) : Q.city.chips };
+        else {
+          // retomar justo donde quedó: la pregunta pendiente (no una genérica) + un dato que sume
+          const k = S.lastQ && Q[S.lastQ] ? S.lastQ : nextQ(); const a = k ? ask(k) : null;
+          const tip = S.who === "regalo" ? `${S.rel ? "Para " + S.rel + ", te" : "Te"} cuento que va con tarjeta y sin precio en el paquete 🎁` : p ? `Por si te sirve: ${T1(p)}, ${short(p)} 🙂` : "Sin afán 😊";
+          m = a ? { text: `${tip}\nCuando puedas me cuentas: ${low(a.q)}`, chips: a.chips } : { text: `${tip}\n¿Te ayudo con algo más?`, chips: ["Busco un regalo", "Precios y envíos", "Ayúdame a elegir"] };
+        }
+      } else if (level === 2) {
+        const rv = (window.REVIEWS || []).map((r) => String(r.text).split(/(?<=[.!])\s/)[0]).filter((x) => x.length > 30 && x.length < 130);
+        const q = rv.length ? rv[(S.used.fu_rev = (S.used.fu_rev || 0) + 1) % rv.length] : "";
+        const intent = S.recommended || S.offered.length;
+        m = { text: `Te comparto lo que dicen de nosotros en Google (4,9★): “${q}” 💚\n${intent ? "¿Te ayudo a terminar tu pedido?" : "¿Te ayudo a elegir el ideal?"}`, chips: intent && p ? (S.city ? close(p) : Q.city.chips) : Q.who.chips };
+      } else {
+        m = { text: `${xmas ? "Un último dato: pidiendo antes del 18 de diciembre llega para Navidad 🎄" : "Te dejo guardado lo que vimos 💚"} ${channel === "web" ? "¿Prefieres que un asesor te escriba por WhatsApp?" : "Cuando quieras retomamos, aquí estaré."}`, chips: channel === "web" ? ["Sí, por WhatsApp", "Retomemos"] : ["Retomemos", "Gracias"] };
+      }
+      S.fu = level; S.lastOut = m.text;
+      return [m];
+    }
+    return { reply: replyAll, welcome, followUp, state: S, channel };
   }
   window.ENSI_ENGINE = createEngine;
   if (window.ENSI_NO_WIDGET) return; // p. ej. crm.html usa solo el motor
@@ -700,7 +893,29 @@
     body.scrollTop = body.scrollHeight;
   }
   function setChips(ch) { $("#ensiChips").innerHTML = (ch || []).map((c) => `<button>${c}</button>`).join(""); }
-  async function botSay(msgs) {
+  /* Seguimiento si el cliente no responde: 10 min, 30 min y 1 h después del último mensaje de Ensi.
+     Se cancela apenas el cliente escribe. Para demostrarlo rápido: ?fu=rapido (10 s, 30 s, 60 s). */
+  const FU_MS = /[?&]fu=rapido/.test(location.search) ? [10e3, 30e3, 60e3] : [10 * 60e3, 30 * 60e3, 60 * 60e3];
+  let fuTimers = [];
+  function clearFollowUps() { fuTimers.forEach(clearTimeout); fuTimers = []; }
+  function scheduleFollowUps(from = Date.now()) {
+    clearFollowUps();
+    if (!log.some((m) => m.from === "user")) return; // solo si el cliente ya conversó
+    sessionStorage.setItem("ens_fu_at", String(from));
+    FU_MS.forEach((ms, i) => {
+      if ((engine.state.fu || 0) > i) return;           // ese seguimiento ya se envió
+      fuTimers.push(setTimeout(async () => {
+        const fu = engine.followUp(i + 1); if (!fu) return;
+        await botSay(fu, true);
+        window.ENS_TRACK && window.ENS_TRACK.ev("chat_followup", { level: i + 1, after_min: ms / 60e3 });
+        if (!$("#ensi").classList.contains("on")) { // chat cerrado: aviso en la burbuja flotante
+          const tx = fu[0].text.replace(/\*\*/g, "").split("\n")[0];
+          $("#ensiHelloText").textContent = tx.length > 90 ? tx.slice(0, 88) + "…" : tx; $("#ensiHello").hidden = false;
+        }
+      }, Math.max(2000, ms - (Date.now() - from))));
+    });
+  }
+  async function botSay(msgs, isFollowUp) {
     for (const m of msgs) {
       const typing = document.createElement("div"); typing.className = "ensi-m b"; typing.innerHTML = `<div class="ensi-bub typing"><i></i><i></i><i></i></div>`;
       $("#ensiBody").appendChild(typing); $("#ensiBody").scrollTop = 1e6;
@@ -711,6 +926,7 @@
       if (m.action) runAction(m.action);
     }
     persist();
+    if (!isFollowUp) scheduleFollowUps();
   }
   function runAction(a) {
     const st = S(); if (!st) return;
@@ -726,6 +942,7 @@
   }
   async function userSay(text) {
     text = text.trim(); if (!text) return;
+    clearFollowUps(); sessionStorage.removeItem("ens_fu_at");
     const rec = { from: "user", text, t: Date.now() }; log.push(rec); renderMsg(rec, true); setChips([]);
     window.ENS_TRACK && window.ENS_TRACK.ev("chat_msg", { text: text.slice(0, 120) });
     if (!started) { started = true; window.ENS_TRACK && window.ENS_TRACK.ev("chat_start", {}); }
@@ -744,7 +961,7 @@
     if (!c && typeof ctx === "object" && !ctx.product) { const m = location.hash.match(/^#\/p\/([^/?]+)/); if (m && byH[m[1]]) ctx.product = m[1]; }
     if (!opened) {
       opened = true;
-      if (log.length) log.forEach((m) => renderMsg(m, false));
+      if (log.length) { $("#ensiBody").innerHTML = ""; log.forEach((m) => renderMsg(m, false)); }
       else botSay(engine.welcome(ctx));
     } else if (c) botSay(engine.welcome(ctx));
     setTimeout(() => $("#ensiIn").focus(), 300);
@@ -753,6 +970,7 @@
   function close() { $("#ensi").classList.remove("on"); $("#ensi").setAttribute("aria-hidden", "true"); $("#ensiFab").classList.remove("hide"); document.body.classList.remove("ensi-open"); }
 
   $("#ensiFab").onclick = () => open();
+  { const fuAt = +sessionStorage.getItem("ens_fu_at"); if (fuAt) scheduleFollowUps(fuAt); } // retoma los seguimientos si recargó la página
   $("#ensiClose").onclick = close;
   $("#ensiForm").onsubmit = (e) => { e.preventDefault(); const v = $("#ensiIn").value; $("#ensiIn").value = ""; userSay(v); };
   $("#ensiChips").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; userSay(b.textContent); };

@@ -256,12 +256,13 @@
       <div style="display:grid;grid-template-columns:minmax(0,340px) 1fr;gap:20px;align-items:start" class="simgrid">
         <div class="phone"><div class="wa"><div class="wa-h"><img src="assets/img/ui/logo.webp" alt=""><div><b>Ensifera Editores ✔</b><small id="waStatus">toca “Enviar mensaje” en el anuncio</small></div></div><div class="wa-b" id="simChat"><div class="wa-sys">Los mensajes y llamadas están cifrados de extremo a extremo.</div></div><div class="wa-quick" id="simQuick"></div><form class="wa-f" id="simForm"><input id="simIn" placeholder="Escribe como si fueras el cliente…" disabled><button disabled>➤</button></form></div></div>
         <div class="card"><h3>Qué está pasando por detrás</h3><div class="tl" id="simLog"><div class="ti"><time>Esperando clic…</time>El anuncio usa la campaña real <b>WPP/ENS/EDIT</b>.</div></div>
-          <div class="btn-row"><button class="btn btn-g" id="simSilence">Simular: el cliente deja de responder</button><button class="btn btn-l" data-go="pipeline">Ver en Pipeline</button></div></div>
+          <div class="btn-row"><button class="btn btn-g" id="simSilence">⏱ Simular silencio: +10 min</button><button class="btn btn-l" data-go="pipeline">Ver en Pipeline</button></div></div>
       </div>
     </div>`;
   }
   function simLog(txt, cls = "") { const l = $("#simLog"); if (!l) return; l.insertAdjacentHTML("beforeend", `<div class="ti ${cls}"><time>${new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>${txt}</div>`); }
   async function simBot(text) {
+    const sb = $("#simSilence"); if (sb) sb.textContent = "⏱ Simular silencio: +10 min"; // el cliente respondió: el ciclo de seguimientos se reinicia
     const chat = $("#simChat");
     chat.insertAdjacentHTML("beforeend", bubble({ from: "c", text, t: new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }) })); chat.scrollTop = 1e6;
     $("#simQuick").innerHTML = "";
@@ -309,7 +310,20 @@
     };
     $("#simForm").onsubmit = (e) => { e.preventDefault(); const v = $("#simIn").value.trim(); if (!v || !simEngine) return; $("#simIn").value = ""; simBot(v); };
     $("#simQuick").onclick = (e) => { const b = e.target.closest("button"); if (b && simEngine) simBot(b.textContent); };
-    $("#simSilence").onclick = () => { if (!simEngine) { toast("Primero toca “Enviar mensaje” en el anuncio"); return; } T.upsertLead({ stage: "recaptar" }); simLog("El cliente no responde → entra a la secuencia A de recaptación", "warn"); seqId = "A"; seqStep = -1; setTimeout(() => go("secuencia"), 700); };
+    // Silencio del cliente: Ensi hace seguimiento a los 10 min, 30 min y 1 h (cada uno aporta algo nuevo);
+    // si sigue sin responder, pasa a la secuencia A de recaptación (plantillas, ventana de 24 h).
+    $("#simSilence").onclick = async () => {
+      if (!simEngine) { toast("Primero toca “Enviar mensaje” en el anuncio"); return; }
+      const lv = (simEngine.state.fu || 0) + 1, mins = ["10 min", "30 min", "1 h"][lv - 1];
+      if (lv > 3 || simEngine.state.handoff) { T.upsertLead({ stage: "recaptar" }); simLog("Sin respuesta tras 3 seguimientos → entra a la secuencia A de recaptación", "warn"); seqId = "A"; seqStep = -1; setTimeout(() => go("secuencia"), 700); return; }
+      const fu = simEngine.followUp(lv); if (!fu) return;
+      const chat = $("#simChat");
+      chat.insertAdjacentHTML("beforeend", `<div class="wa-sys">⏱ ${mins} sin respuesta del cliente</div>`);
+      for (const m of fu) { const p = (m.products || []).filter(Boolean)[0]; chat.insertAdjacentHTML("beforeend", bubble({ text: m.text, prod: p && p.handle, t: `+${mins}` })); $("#simQuick").innerHTML = (m.chips || []).map((c) => `<button>${esc(c)}</button>`).join(""); }
+      chat.scrollTop = 1e6;
+      simLog(`Seguimiento automático a los ${mins}: ${["un dato nuevo del producto", "prueba social (reseña real de Google)", "fecha límite / oferta de asesor"][lv - 1]}`, "ad");
+      $("#simSilence").textContent = lv < 3 ? `⏱ Simular silencio: +${["30 min", "1 h"][lv - 1]}` : "⏱ Sigue sin responder → recaptación";
+    };
   }
 
   /* ---------------- ARQUITECTURA ---------------- */
