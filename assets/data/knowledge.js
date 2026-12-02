@@ -49,7 +49,7 @@ window.POLICY = {
 /* Fichas enriquecidas de los productos que más conversan (reportes de pauta jul-2026). */
 window.KB = {
   "guia-de-campo-aves-de-colombia": {
-    alias: ["guia de campo", "guia aves de colombia", "mcmullan", "guia de aves", "biblia de los pajaros", "guia grande", "la guia"],
+    alias: ["guia de campo", "guia aves de colombia", "mcmullan", "guia de aves", "biblia de los pajaros", "guia de las aves de colombia", "guias de aves"],
     persona: ["campo", "ciencia", "regalo"],
     hook: "La guía que no puede faltar en tu salida de pajareo.",
     bullets: ["+35.000 ejemplares vendidos", "≈2.100 especies · 528 páginas", "+5.000 ilustraciones y ~2.000 mapas", "Taxonomía eBird/Clements (oct. 2022)", "Nombres en español, inglés y científico", "QR con recursos digitales"],
@@ -203,6 +203,10 @@ window.ADVISOR_INSIGHTS = {
     "Mismo mensaje promocional enviado dos veces por asesores distintos al mismo cliente",
     "Pago por transferencia + pantallazo del comprobante: paso manual y lento",
     "Fuera de horario solo hay respuesta automática que remite a ensifera.co, sin asesorar",
+    "Precio “a secas” sin indagar (p. ej. “tiene un costo de $349.800”) y el cliente queda en Visto",
+    "La ficha-plantilla se responde con “Muchas gracias” y la conversación se enfría hasta el día siguiente",
+    "Se envía el catálogo en PDF sin preguntar qué busca el cliente",
+    "Cliente que comparaba con la guía de Ayerbe se fue sin que nadie preguntara qué le gustaba de esas ilustraciones",
   ],
 };
 for (const [h, pr] of Object.entries(window.PROMOS)) { const p = (window.CATALOG || []).find((x) => x.handle === h); if (p) { p.compare = pr.compare; p.price = pr.price; } }

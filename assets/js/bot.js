@@ -56,7 +56,7 @@
     for (const [h, k] of Object.entries(KB)) { const s = k.alias.reduce((a, al) => a + (t.includes(norm(al)) ? norm(al).length : 0), 0); if (s) hits.push({ h, s: s + 5 }); }
     for (const p of CAT) {
       if (hits.some((x) => x.h === p.handle)) continue;
-      const words = norm(p.title).split(" ").filter((w) => w.length > 4 && !["guia", "colombia", "colombiana", "colombiano", "binoculares", "cartilla", "colorear", "libro", "libros"].includes(w));
+      const words = norm(p.title).split(" ").filter((w) => w.length > 4 && !["guia", "colombia", "colombiana", "colombiano", "binoculares", "cartilla", "colorear", "libro", "libros", "campo", "pajarear", "notas", "field", "guide", "birds", "ilustrada", "regional"].includes(w));
       const s = words.filter((w) => t.includes(w)).length;
       if (s) hits.push({ h: p.handle, s });
     }
@@ -82,231 +82,307 @@
   const isMain = (city) => P.mainCities.some((c) => norm(c).startsWith(norm(city)));
 
   /* =======================================================================
-     ENGINE
+     ENGINE · conversación consultiva (descubrir → recomendar con porqué → cerrar)
+     Reglas aprendidas de la bandeja real: el precio "a secas" deja al cliente en
+     "Visto"; la ficha-plantilla se responde con "Muchas gracias" y se enfría.
+     Ensi responde lo que le preguntan en 1-2 líneas y hace UNA pregunta para
+     entender el porqué; con 2 datos ya recomienda, explica por qué y da un tip.
      ======================================================================= */
   function createEngine(opts = {}) {
     const channel = opts.channel || "web"; // web | whatsapp
-    const S = Object.assign({ persona: null, product: null, name: null, city: null, budget: null, turns: 0, used: {}, objections: [], phoneAsked: false, phone: null }, opts.state || {});
+    const S = Object.assign({ who: null, use: null, level: null, where: null, likes: null, age: null, interest: [], product: null, name: null, city: null, budget: null, turns: 0, used: {}, objections: [], phoneAsked: false, phone: null, lastQ: null, recommended: null, pendingCombo: null }, opts.state || {});
     const pick = (key, arr) => { const u = (S.used[key] = S.used[key] || 0); S.used[key]++; return arr[u % arr.length]; };
     const nm = () => (S.name ? `, ${S.name}` : "");
-    const P1 = (p) => p && `**${p.title}** · ${fmt(p.price)}${p.compare ? ` (antes ${fmt(p.compare)})` : ""}`;
-    const giftL = (p) => (p && window.GIFTS && window.GIFTS[p.handle] ? `\n🎁 De obsequio: ${window.GIFTS[p.handle].toLowerCase()}.` : "");
-    const shipLine = () => (S.city ? (isMain(S.city) ? `A **${S.city}** el envío va incluido y llega en ${P.etaMain}.` : `A **${S.city}** el envío cuesta ${fmt(P.otherCityFee)} y llega en ${P.etaOther}.`) : `El envío va incluido a las ciudades principales.`);
-    const ctaChips = (p) => (channel === "web" ? ["Agregar al carrito", "Ir a pagar", "Tengo otra duda"] : ["Quiero el link de pago", "Pago contra entrega", "Tengo otra duda"]);
-    const personaPicks = (id) => (window.PERSONAS.find((x) => x.id === id) || window.PERSONAS[0]).picks.map((h) => byH[h]);
+    const P = window.POLICY;
+    const T1 = (p) => p && `**${p.title}**`;
+    const price = (p) => `${fmt(p.price)}${p.compare ? ` (antes ${fmt(p.compare)})` : ""}`;
+    const gift = (p) => (p && window.GIFTS && window.GIFTS[p.handle] ? window.GIFTS[p.handle].toLowerCase() : "");
+    const ship = () => (S.city ? (isMain(S.city) ? `a ${S.city} el envío va gratis y llega en ${P.etaMain}` : `a ${S.city} el envío cuesta ${fmt(P.otherCityFee)} y llega en ${P.etaOther}`) : "el envío es gratis a ciudades principales");
+    const close = (p) => (channel === "web" ? ["Agregarla al carrito", "¿Cómo es por dentro?", "Tengo otra pregunta"] : ["Envíame el link de pago", "¿Cómo es por dentro?", "Tengo otra pregunta"]);
+    const ACC = { papa: "papá", mama: "mamá" };
+    const low = (q) => q.replace(/^(¿?)(.)/, (m, a, b) => a + b.toLowerCase());
 
-    function recommend(persona, budget) {
-      let list = personaPicks(persona);
-      if (budget) {
-        const cats = { regalo: ["mesa", "guias"], decorar: ["mesa"], campo: ["guias", "optica", "accesorios"], ninos: ["ninos", "accesorios", "optica"], ciencia: ["guias", "optica"] }[persona] || ["guias", "mesa"];
-        const within = CAT.filter((p) => p.price <= budget && p.available && cats.includes(p.cat)).sort((a, b) => cats.indexOf(a.cat) - cats.indexOf(b.cat) || b.price - a.price);
-        const best = list.filter((p) => p.price <= budget);
-        list = [...best, ...within.filter((p) => !best.includes(p))];
-      }
-      return list.slice(0, 3);
+    /* ---- preguntas de descubrimiento (una a la vez, con variaciones) ---- */
+    const Q = {
+      who: { a: ["¿Es para ti o es para alguien más? 😊", "Cuéntame, ¿la buscas para ti o para regalar?", "¿Es para tu uso o es un detalle para alguien?"], chips: ["Es para mí", "Es un regalo", "Para un niño"] },
+      use: { a: ["¿La vas a llevar a salidas de campo o es más para consultar y disfrutar en casa?", "¿La imaginas en la mochila, en el campo, o más en tu biblioteca?"], chips: ["Para salir a campo", "Para la casa", "Para estudiar/enseñar"] },
+      level: { a: ["¿Ya pajareas o estás empezando?", "¿Llevas tiempo pajareando o apenas te estás antojando? 🐦"], chips: ["Estoy empezando", "Ya pajareo", "Soy guía/profesional"] },
+      where: { a: ["¿Por qué zona sueles salir, o a dónde vas a viajar?", "¿Dónde pajareas más: cerca de tu ciudad o en otra región?"], chips: ["Cerca de mi ciudad", "Voy a viajar", "Por todo el país"] },
+      likes: { a: ["¿Y qué disfruta más esa persona: salir al campo o tener un libro hermoso para hojear en casa?", "Para acertar: ¿es de las que sale a caminar y observar, o de las que disfruta un buen libro en la sala?"], chips: ["Sale al campo", "Le gustan los libros bonitos", "Ama los animales en general"] },
+      age: { a: ["¿Qué edad tiene? Así te digo qué le va a enganchar más.", "¿Cuántos años tiene el peque?"], chips: ["Menos de 7", "7 a 12", "Más de 12"] },
+      city: { a: ["¿Desde qué ciudad nos escribes? Así te confirmo envío y fecha de entrega 😊", "¿A qué ciudad te lo enviaríamos?"], chips: ["Bogotá", "Medellín", "Cali", "Otra ciudad"] },
+    };
+    function nextQ() {
+      const order = S.who === "regalo" ? ["likes", "city"] : S.who === "nino" ? ["age", "city"] : S.who === "yo" ? ["use", S.use === "campo" ? "level" : null, S.use === "campo" ? "where" : null, "city"] : ["who"];
+      const k = order.filter(Boolean).find((k) => !S[k === "use" ? "use" : k]);
+      return k || null;
     }
-    function askCaptureIfNeeded(out) {
-      if (S.phone || S.phoneAsked || channel !== "web" || S.turns < 3) return;
+    function ask(k) { if (!k) return null; S.lastQ = k; return { q: pick("q_" + k, Q[k].a), chips: Q[k].chips }; }
+    const ready = () => (S.who === "regalo" && S.likes) || (S.who === "nino" && S.age) || (S.who === "yo" && S.use && (S.use !== "campo" || S.level)) || S.who === "ciencia";
+
+    /* ---- interpretar respuestas cortas según lo último que preguntamos ---- */
+    function readSlots(t, raw) {
+      if (/\b(para mi|es para mi|mio|mia|yo mismo|yo misma|personal)\b/.test(t)) S.who = S.who || "yo";
+      if (I.gift.test(t) || /\bpara (mi|un|una) (amig|herman|prim|ti[oa]|suegr|novi|espos|jef|profe|compañer|papa|mama|abuel|cunad)/.test(t)) S.who = "regalo";
+      if (I.kids.test(t)) S.who = /para mi hij|mi hij|sobrin|nino|nina|niño|peque/.test(t) ? "nino" : S.who;
+      if (I.science.test(t)) { S.who = S.who || "ciencia"; S.use = S.use || "estudio"; }
+      if (I.field.test(t) || /sale al campo|salir a campo|mochila|caminar/.test(t)) { if (S.who === "regalo") S.likes = "campo"; else { S.use = "campo"; S.who = S.who || "yo"; } }
+      if (/(para la casa|en casa|sala|biblioteca|libros bonitos|hojear|decorar|exhibir|coleccion)/.test(t)) { if (S.who === "regalo") S.likes = "casa"; else { S.use = "casa"; S.who = S.who || "yo"; } }
+      if (/ama los animales|animales en general|mamifer/.test(t)) { S.interest.push("mamiferos"); if (S.who === "regalo") S.likes = S.likes || "animales"; }
+      if (/(empezando|empiezo|principiante|nuevo|nueva|apenas|antojando|no se nada|primera vez)/.test(t)) S.level = "inicio";
+      if (/(ya pajareo|llevo|experiencia|hace (años|tiempo)|profesional|guia de aves|soy guia|ornitolog)/.test(t)) S.level = "experto";
+      const age = t.match(/\b(\d{1,2})\s*(anos|ano|añitos)?\b/);
+      if (age && (S.lastQ === "age" || age[2])) S.age = +age[1];
+      if (/menos de 7/.test(t)) S.age = 5; if (/7 a 12/.test(t)) S.age = 9; if (/mas de 12/.test(t)) S.age = 13;
+      if (/(cerca de mi ciudad|por aca|alrededores)/.test(t)) S.where = "local";
+      if (/(por todo el pais|varias regiones|todo colombia|viajo mucho)/.test(t)) S.where = "pais";
+      if (/(voy a viajar|de viaje|viaje)/.test(t)) S.where = S.where || "viaje";
+      if (/aves/.test(t)) S.interest.push("aves"); if (/mariposa/.test(t)) S.interest.push("mariposas");
+      if (S.lastQ === "who" && /^(yo|mia|mio|para mi)$/.test(t)) S.who = "yo";
+    }
+
+    /* ---- recomendación con porqué + tip ---- */
+    function decide() {
+      const R = (h, why, tip, extra) => ({ p: byH[h], why, tip, extra: (extra || []).map((x) => byH[x]).filter(Boolean) });
+      const up = S.userProduct && byH[S.userProduct];
+      if (up) {
+        const k = KB[up.handle] || {}, b = (k.bullets || []).slice(0, 2).join(" y ").replace(/^./, (c) => c.toLowerCase());
+        const fits = (up.cat === "mesa" && (S.use === "casa" || (S.who === "regalo" && S.likes !== "campo"))) ||
+          (up.cat === "guias" && S.who !== "regalo" && (S.use === "campo" || S.use === "estudio" || S.who === "ciencia")) ||
+          (up.cat === "optica" && S.use === "campo") || (up.cat === "ninos" && S.who === "nino");
+        if (fits) {
+          const why = S.who === "regalo" ? `es un regalo que se recuerda${b ? ": " + b : ""}` : S.use === "casa" ? `es justo para disfrutar en casa${b ? ": " + b : ""}` : `encaja con lo que buscas${b ? ": " + b : ""}`;
+          const tip = up.cat === "mesa" ? "Tip: va en empaque protegido y, si es para regalar, con tarjeta y sin precio en el paquete." : up.cat === "guias" ? "Tip: muchos la llevan junto con la libreta de campo para anotar lo que ven; así se aprende el doble de rápido." : "";
+          return R(up.handle, why, tip, (k.combo || []).slice(0, 1));
+        }
+      }
+
+      const reg = S.region && window.REGIONS.find((r) => r.id === S.region);
+      if (S.who === "nino") return S.age && S.age < 7
+        ? R("cartilla-colorear-mamiferos-colombia", "a esa edad lo que más engancha es colorear y reconocer animales", "Tip: llévale 2 o 3 cartillas de regiones distintas y armen juntos un “álbum” de lo que vean en el parque.", ["cartilla-colorear-aves-caribe"])
+        : R("binoculares-aurosports-10x25", "a esa edad ya disfrutan buscar aves por su cuenta y estos son livianos y de su tamaño", "Tip: súmale la libreta de campo; anotar lo que ven los vuelve pequeños naturalistas.", ["accesorios-libreta-notas-pajarear-campo", "cartilla-colorear-mamiferos-colombia"]);
+      if (S.who === "regalo") {
+        if (S.likes === "campo") return S.interest.includes("mamiferos") ? R("guia-ilustrada-de-los-mamiferos-de-colombia", "a alguien que sale al campo le sirve más un libro que use que uno que solo mire, y esta es la primera guía ilustrada de mamíferos del país", "Tip: si ya tiene guía de aves, esta es la que casi nadie tiene todavía.") : R("guia-de-campo-aves-de-colombia", "a alguien que sale al campo le sirve más un libro que use que uno que solo mire, y es la guía que llevan los pajareros del país", "Tip: pregúntale disimuladamente si ya tiene una guía; si la tiene, la de Mamíferos es el regalo perfecto.", ["guia-ilustrada-de-los-mamiferos-de-colombia"]);
+        if (S.likes === "animales") return R("guia-ilustrada-de-los-mamiferos-de-colombia", "para alguien que ama los animales es un descubrimiento: jaguares, osos de anteojos, delfines… las 553 especies del país", "Tip: va con forro, postal y cartilla de obsequio, y te la enviamos con tarjeta y sin precio.");
+        return R("libros-las-aves-mas-hermosas-de-colombia", "es de esos libros que se exhiben en la sala y se hojean una y otra vez: cerca de 1.000 fotografías en gran formato y pasta dura", "Tip: si quieres algo similar en otro tema, Mariposas Andinas es igual de impactante.", ["libros-mariposas-andinas-de-colombia"]);
+      }
+      if (S.who === "ciencia" || S.use === "estudio") return S.interest.includes("aves") ? R("guia-de-campo-aves-de-colombia", "para trabajo técnico necesitas taxonomía actualizada (eBird/Clements) y mapas de distribución", "Tip: la libreta de campo con el índice de familias agiliza mucho los registros en salidas académicas.", ["accesorios-libreta-notas-pajarear-campo"]) : R("guia-ilustrada-de-los-mamiferos-de-colombia", "trae las 553 especies con estado de conservación (IUCN, MinAmbiente, CITES) y mapas: es referencia para clase o monitoreo", "Tip: para monitoreo de fauna, muchos la combinan con una cámara trampa.", ["guia-de-campo-aves-de-colombia"]);
+      if (S.use === "casa") return R("libros-las-aves-mas-hermosas-de-colombia", "si es para disfrutar en casa, lo que más se luce es el gran formato: ~1.000 fotos y pasta dura de lujo", "Tip: trae QR con los cantos de las aves; a las visitas les encanta.", ["libros-mariposas-andinas-de-colombia"]);
+      if (S.use === "campo" && S.interest.includes("binos")) return S.level === "inicio"
+        ? R("binoculares-megrezo-10-42", "para empezar no necesitas gastar en óptica de gama alta: 10×42 es el aumento más usado en pajareo y estos traen soporte para el celular", "Tip: con binoculares y una guía de campo el pajareo se disfruta el doble; la Guía de las Aves de Colombia está con obsequio.", ["guia-de-campo-aves-de-colombia"])
+        : R("binoculares-vortex-optics-triumph-hd-10-42", "si ya pajareas, el salto de calidad se nota en la nitidez y el color: óptica HD, impermeables y garantía Vortex de por vida", "Tip: si pajareas más en bosque cerrado, un 8×42 te da más luz y campo visual; pregúntame por el Diamondback 8×42.", ["binoculares-vortex-diamondback-hd-8-42"]);
+      if (S.use === "campo") {
+        if (S.level === "inicio" && reg && S.where !== "pais") return R(reg.guide, `como estás empezando y vas a pajarear en ${reg.name}, una guía regional es más liviana y te muestra solo las aves que de verdad vas a ver`, "Tip de pajarero: empieza por las aves de tu barrio o un parque cercano; con la guía y una libreta aprendes el doble de rápido.", ["accesorios-libreta-notas-pajarear-campo"]);
+        if (S.level === "inicio") return R("guia-de-campo-aves-de-colombia", "para empezar con buen pie conviene una sola guía que te sirva en todo el país; además trae un capítulo de consejos para aprender a identificar", "Tip: si aún no tienes binoculares, los Megrezo 10×42 son ideales para comenzar sin gastar de más.", ["binoculares-megrezo-10-42", "accesorios-libreta-notas-pajarear-campo"]);
+        if (reg && S.where !== "pais") return R("guia-de-campo-aves-de-colombia", `si ya pajareas, la nacional es la referencia completa; y si vas a ${reg.name}, la regional te sirve de complemento liviano`, "Tip: muchos pajareros llevan la regional en la mochila y dejan la nacional en el carro o el hotel.", [reg.guide]);
+        return R("guia-de-campo-aves-de-colombia", "si ya pajareas, es la referencia completa: ~2.100 especies, ~2.000 mapas y taxonomía eBird, así que tus listas cuadran", "Tip: si tus binoculares ya te quedan cortos, los Vortex Triumph HD tienen garantía de por vida.", ["binoculares-vortex-optics-triumph-hd-10-42"]);
+      }
+      return R("guia-de-campo-aves-de-colombia", "es nuestra referencia más querida", "");
+    }
+    function recommendMsg(intro) {
+      const r = decide(); S.product = r.p.handle; S.recommended = r.p.handle;
+      const g = gift(r.p);
+      const parts = [
+        `${intro || pick("rec_intro", ["Con lo que me cuentas, te recomiendo", "Por lo que me dices, iría por", "Entonces la indicada es"])} ${T1(r.p)} · ${price(r.p)}, porque ${r.why}.`,
+        g ? `Además va con ${g} de obsequio 🎁` : "",
+        r.tip,
+      ].filter(Boolean);
+      S.lastQ = S.city ? "closing" : null;
+      const q = S.city ? (channel === "web" ? "¿Te la agrego al carrito o quieres que te muestre cómo es por dentro?" : "¿Te envío el link de pago o prefieres ver primero cómo es por dentro?") : ask("city").q;
+      return { text: parts.join("\n") + "\n" + q, products: [r.p, ...r.extra.slice(0, 1)], chips: S.city ? close(r.p) : Q.city.chips };
+    }
+    /** Respuesta informativa corta + la siguiente pregunta de descubrimiento. */
+    function answerThenProbe(info, prods) {
+      if (ready() && !S.recommended) { const m = recommendMsg(); m.text = info + "\n" + m.text; return m; }
+      const k = nextQ(); const a = ask(k);
+      return { text: info + (a ? "\n" + a.q : ""), products: prods, chips: a ? a.chips : close() };
+    }
+    function captureNudge(out) {
+      if (S.phone || S.phoneAsked || channel !== "web" || S.turns < 4) return;
       S.phoneAsked = true;
-      out.push({ text: `Por cierto${nm()}: si quieres, déjame tu **WhatsApp** y te envío este resumen con fotos y el link de pago, para que lo tengas a mano 📲`, chips: ["Te dejo mi número", "Prefiero seguir aquí"] });
+      out.push({ text: `Si te sirve${nm()}, te puedo mandar esto por WhatsApp con fotos y el link, para que lo veas con calma. ¿Me dejas tu número?`, chips: ["Te dejo mi número", "Sigamos aquí"] });
     }
 
     function welcome(ctx = {}) {
       if (ctx.product && byH[ctx.product]) {
         const p = byH[ctx.product]; S.product = p.handle;
-        return [{ text: `¡Hola! Soy **Ensi** 🐦, del equipo de Ensifera. Veo que estás mirando ${P1(p)}.\n${KB[p.handle]?.hook || "Es una de nuestras referencias favoritas."}\n¿Es para ti o es un regalo?`, chips: ["Es para mí", "Es un regalo", "¿Cuánto demora el envío?", "Ver otras opciones"] }];
+        if (p.cat === "mesa") S.use = S.use || "casa"; if (p.cat === "ninos") S.who = "nino";
+        return [{ text: `¡Hola! Soy Ensi 🐦, del equipo de Ensifera. Veo que te interesa ${T1(p)}.\n${pick("w_p", ["¿Qué te llamó la atención de este?", "¿La estás mirando para ti o para regalar?"])}`, chips: ["Es para mí", "Es un regalo", "¿Cuánto vale con envío?"] }];
       }
       if (ctx.persona) {
-        S.persona = ctx.persona;
-        const per = window.PERSONAS.find((x) => x.id === ctx.persona);
-        return [{ text: `¡Hola! Soy **Ensi** 🐦. Vi que buscas algo para “${per.label.toLowerCase()}”. ¿Tienes un presupuesto en mente? Así te recomiendo lo justo, ni más ni menos.`, chips: ["Hasta $100.000", "Hasta $250.000", "Lo mejor, sin límite"] }];
+        const map = { campo: ["yo", "campo"], regalo: ["regalo", null], decorar: ["yo", "casa"], ninos: ["nino", null], ciencia: ["ciencia", "estudio"] }[ctx.persona] || [];
+        S.who = map[0]; S.use = map[1] || S.use;
+        const a = ask(nextQ());
+        return [{ text: `¡Hola! Soy Ensi 🐦. Te ayudo a acertar con la elección. ${a ? a.q : ""}`, chips: a ? a.chips : [] }];
       }
-      if (ctx === "binoculares") return [{ text: `¡Hola! Soy **Ensi** 🔭. Te ayudo a elegir binoculares sin enredos. ¿Ya pajareas o vas a empezar?`, chips: ["Voy a empezar", "Ya pajareo y quiero mejorar", "Son para un niño"] }];
-      const g = channel === "whatsapp"
-        ? `¡Hola! 👋 Gracias por escribir a **Ensifera Editores**. Soy Ensi, tu asesor virtual 🐦\nCuéntame, ¿qué te llamó la atención del anuncio?`
-        : `¡Hola! Soy **Ensi** 🐦, asesor de Ensifera. Conozco cada guía y cada libro del catálogo.\n¿Buscas algo para ti o es un regalo?`;
-      return [{ text: g, chips: ["Es un regalo", "Para pajarear en campo", "Para niños", "¿Hacen envíos a mi ciudad?"] }];
+      if (ctx === "binoculares") { S.who = "yo"; S.use = "campo"; S.interest.push("binos"); const a = ask("level"); return [{ text: `¡Hola! Soy Ensi 🔭. Elegir binoculares es más fácil de lo que parece. ${a.q}`, chips: a.chips }]; }
+      const a = ask("who");
+      return [{ text: channel === "whatsapp" ? `¡Hola! 👋 Gracias por escribir a Ensifera Editores. Soy Ensi 🐦\nCuéntame qué te llamó la atención del anuncio. ${a.q}` : `¡Hola! Soy Ensi 🐦, del equipo de Ensifera. Me encanta ayudar a elegir el libro indicado.\n${a.q}`, chips: a.chips }];
     }
 
     function reply(raw) {
       const t = norm(raw); S.turns++;
       const out = [];
-      // datos que el cliente nos regala
       const nameM = raw.match(/(?:me llamo|mi nombre es|soy)\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)/i);
-      if (nameM && !/^(de|el|la|un|una|biologo|biologa|estudiante|docente|profesor|nuevo|nueva)$/i.test(nameM[1])) S.name = nameM[1][0].toUpperCase() + nameM[1].slice(1).toLowerCase();
+      if (nameM && !/^(de|el|la|un|una|biologo|biologa|estudiante|docente|profesor|profesora|nuevo|nueva|guia|principiante)$/i.test(nameM[1])) S.name = nameM[1][0].toUpperCase() + nameM[1].slice(1).toLowerCase();
       const phoneM = raw.replace(/[\s-]/g, "").match(/(?:\+?57)?(3\d{9})/);
       if (phoneM) {
         S.phone = "+57" + phoneM[1];
         window.ENS_TRACK && window.ENS_TRACK.upsertLead({ phone: S.phone, name: S.name || undefined, stage: "conversando", via: channel === "web" ? "Chat web (Ensi)" : "WhatsApp" });
         window.ENS_TRACK && window.ENS_TRACK.ev("lead", { step: "bot_phone" });
-        out.push({ text: `¡Listo${nm()}! 💚 Guardé tu número **${S.phone}**. Te escribo por WhatsApp con el resumen y el link de pago. Si quieres, terminamos aquí mismo ahora.`, chips: ["Ir a pagar", "Seguir viendo"] });
+        out.push({ text: `¡Listo${nm()}! Te escribo al ${S.phone} con el resumen 💚 Mientras tanto, si quieres seguimos aquí.`, chips: ["Ir a pagar", "Tengo otra pregunta"] });
         return out;
       }
+      const prevQ = S.lastQ;
       const city = findCity(t); if (city) S.city = city.c;
       const budget = parseBudget(t); if (budget) S.budget = budget;
-      const prods = findProducts(t); if (prods[0]) S.product = prods[0].handle;
-      const region = findRegion(t);
+      const prods = findProducts(t); if (prods[0]) { S.product = prods[0].handle; S.userProduct = prods[0].handle; prods.forEach((p) => S.interest.push(p.cat === "guias" && /mamifer/.test(p.handle) ? "mamiferos" : p.cat)); }
+      const region = findRegion(t); if (region) { S.region = region.id; S.where = S.where || "region"; }
+      const snap = JSON.stringify([S.who, S.use, S.level, S.where, S.likes, S.age, S.region, [...new Set(S.interest)].join()]);
+      readSlots(t, raw);
+      const changed = snap !== JSON.stringify([S.who, S.use, S.level, S.where, S.likes, S.age, S.region, [...new Set(S.interest)].join()]);
       const cur = S.product && byH[S.product];
 
-      if (has(t, I.complaint)) {
-        out.push({ text: `Lamento mucho lo que me cuentas${nm()} 🙏 Eso no es lo que queremos para ti. Te paso **de inmediato** con una persona del equipo para revisar tu caso con prioridad. ¿Me compartes tu número de pedido o el celular con el que compraste?`, cta: "wa" });
-        return out;
-      }
-      if (has(t, I.human)) {
-        out.push({ text: `¡Claro${nm()}! Te conecto con un asesor de nuestro equipo por WhatsApp (${B.hours}). Le paso el contexto de esta conversación para que no tengas que repetir nada 😉`, cta: "wa" });
-        return out;
-      }
-      if (/te dejo mi numero|mi numero|mi whatsapp|mi celular/.test(t)) {
-        out.push({ text: `¡Perfecto! Escríbelo aquí (10 dígitos, ej. 300 123 4567) 📲` });
-        return out;
-      }
-      if (/agregar al carrito|agregalo|agregala|anadir/.test(t) && cur) {
-        out.push({ text: `¡Hecho! Agregué ${P1(cur)} a tu carrito 🛒\n¿Le sumamos algo que lo complemente? Muchos lo llevan con estos (con −${P.comboDiscount * 100}% por combo):`, products: (KB[cur.handle]?.combo || []).map((h) => byH[h]).filter(Boolean).slice(0, 2), action: { type: "add", handle: cur.handle }, chips: ["Ir a pagar", "Así está bien"] });
-        return out;
-      }
-      if (/ir a pagar|link de pago|pagar ya|terminar (la )?compra/.test(t)) {
-        if (channel === "web") out.push({ text: `¡Vamos! 🙌 El pago es seguro y toma menos de 2 minutos. Elige tu municipio y te muestro el costo exacto de envío antes de pagar.`, action: { type: "checkout", handle: cur && cur.handle } });
-        else out.push({ text: `¡Genial${nm()}! 🙌 Aquí tienes tu link de pago seguro (tarjeta, PSE, Nequi o cuotas):\n👉 ensifera.co/checkout/${cur ? cur.handle : "carrito"}\nApenas se confirme te aviso con el número de guía.${S.city ? ` Lo despachamos a **${S.city}**.` : " ¿A qué ciudad lo enviamos?"}`, chips: S.city ? ["Prefiero contra entrega", "Gracias"] : ["Cali", "Bogotá", "Medellín", "Otra ciudad"] });
-        return out;
-      }
-      if (/pago contra entrega/.test(t)) {
-        out.push({ text: `¡Claro que sí! En ciudades principales puedes pagar **contra entrega** 💵. Solo necesito: nombre completo, cédula, ciudad, dirección y barrio. ¿Me los compartes?` });
-        return out;
-      }
+      /* 1. relevos y casos sensibles */
+      if (I.complaint.test(t)) { out.push({ text: `Uy, lo siento mucho${nm()} 🙏 Eso hay que resolverlo ya. Te paso con una persona del equipo con prioridad. ¿Me compartes el número de pedido o el celular con el que compraste?`, cta: "wa" }); return out; }
+      if (I.human.test(t) && !/link/.test(t)) { out.push({ text: `¡Claro${nm()}! Te paso con un asesor por WhatsApp (${B.hours}) y le dejo el resumen de lo que hablamos, para que no repitas nada.`, cta: "wa" }); return out; }
+      if (I.wholesale.test(t)) { out.push({ text: `¡Qué bien! Para colegios, librerías y compras por cantidad hay condiciones especiales. ¿Más o menos cuántas unidades y de qué títulos? Con eso le paso el caso al área comercial.`, cta: "wa" }); return out; }
+      if (I.tours.test(t)) { out.push({ text: `Las salidas de avistamiento las organiza Ensifera Nature en Cali (4,9★ en Google). Te conecto con el equipo para fechas. ¿Ya tienes guía para llevar al tour?`, cta: "wa", chips: ["Aún no", "Sí, ya tengo"] }); return out; }
 
-      // Objeciones (antes que intents informativos)
-      if (has(t, I.expensive) && !(budget && /presupuesto|hasta|tengo/.test(t))) {
+      /* 2. acciones de compra */
+      if (/te dejo mi numero|mi numero es|mi whatsapp/.test(t)) { out.push({ text: `¡Perfecto! Escríbelo aquí (10 dígitos, ej. 300 123 4567) 📲` }); return out; }
+      if (/(agregala|agregalo|agregarla|agregarlo|al carrito|anadir)/.test(t) && cur) {
+        const c = (KB[cur.handle]?.combo || []).map((h) => byH[h]).filter(Boolean)[0];
+        out.push({ text: `¡Hecho! ${T1(cur)} ya está en tu carrito 🛒${c ? `\nUna pregunta antes de pagar: ¿ya tienes ${c.cat === "optica" ? "binoculares" : "algo como " + c.title.toLowerCase()}? Si no, llevándolo junto te queda con −${P.comboDiscount * 100}%.` : ""}`, products: c ? [c] : undefined, action: { type: "add", handle: cur.handle }, chips: c ? ["Sí, ya tengo", "No, agrégalo", "Ir a pagar"] : ["Ir a pagar"] });
+        S.lastQ = "upsell"; S.pendingUpsell = c && c.handle; return out;
+      }
+      if (S.lastQ === "upsell" && /no,? agregal|agregal|dale|si,? agrega/.test(t) && S.pendingUpsell) { out.push({ text: `¡Listo, agregado con el descuento de combo! ¿Vamos a pagar?`, action: { type: "combo", handles: [S.pendingUpsell] }, chips: ["Ir a pagar"] }); S.lastQ = null; return out; }
+      if (/ir a pagar|link de pago|envia(me)? el link|pagar ya|terminar (la )?compra/.test(t)) {
+        if (channel === "web") out.push({ text: `¡Vamos! 🙌 Son 3 pasos y menos de 2 minutos; antes de pagar ves el costo exacto de envío a tu municipio.`, action: { type: "checkout", handle: cur && cur.handle } });
+        else out.push({ text: `¡Genial${nm()}! Aquí está tu link seguro (tarjeta, PSE, Nequi o Llave):\n👉 ensifera.co/checkout/${cur ? cur.handle : "carrito"}\n${S.city ? `Lo despachamos a ${S.city}.` : "¿A qué ciudad lo enviamos?"}`, chips: S.city ? ["Prefiero contra entrega", "Gracias"] : Q.city.chips });
+        return out;
+      }
+      if (/contra ?entrega/.test(t) && /(prefiero|quiero|si|pagar)/.test(t)) { out.push({ text: `¡Claro! En ciudades principales puedes pagar al recibir 💵 Para programarlo necesito: nombre completo, cédula, ciudad, dirección con barrio y un correo. ¿Me los compartes?` }); return out; }
+      if (/(por dentro|interior|fotos|ver paginas|como es)/.test(t) && cur) { out.push({ text: `¡Mira! Así se ve por dentro 👇 ${cur.cat === "guias" ? "Cada especie tiene ilustración, mapa y datos clave en la misma página, para identificar rápido en campo." : "Fotografía a página completa y textos cortos que se disfrutan hojeando."}\n¿Qué te parece? ¿Es lo que tenías en mente?`, products: [cur], chips: ["Me encanta", "Tengo una duda", "Muéstrame otra opción"] }); return out; }
+
+      /* 3. objeciones: primero entender el porqué */
+      if (/ayerbe|otra guia|otra editorial|la de miles o/.test(t)) {
+        out.push({ text: `¡Buena pregunta! La de Ayerbe es otra obra muy linda; nosotros editamos la de **Miles McMullan**. Para recomendarte bien: ¿qué es lo que más te gusta de esas ilustraciones?`, chips: ["El estilo del dibujo", "Que sean más grandes", "Me la recomendaron"] });
+        S.lastQ = "competitor"; return out;
+      }
+      if (S.lastQ === "competitor") {
+        out.push({ text: `Te entiendo. Te cuento lo que hace distinta a la McMullan en campo: es de tamaño mano para la mochila, trae ~2.000 mapas de distribución en la misma página, taxonomía eBird actualizada y por eso la usan la mayoría de guías del país (+35.000 ejemplares). ¿Te mando fotos de algunas páginas para que compares el estilo?`, products: [byH["guia-de-campo-aves-de-colombia"]], chips: ["Sí, muéstrame", "Igual prefiero la otra"] });
+        S.lastQ = null; S.product = "guia-de-campo-aves-de-colombia"; return out;
+      }
+      if (S.lastQ === "price_why") {
+        S.lastQ = null;
+        if (/presupuesto|plata|alcanza|mes|quincena|descuento/.test(t)) {
+          const alt = cur && /guia-de-campo|field-guide/.test(cur.handle) ? byH["guia-aves-andes-colombianos"] : cur && cur.cat === "mesa" ? byH["libros-alas-de-colombia-arte-color-vuelo"] : cur && cur.cat === "optica" ? byH["binoculares-megrezo-10-42"] : null;
+          out.push({ text: `Listo, entonces busquemos que te quede cómodo: puedes pagar a cuotas o contra entrega, y el envío ya va incluido.${alt ? (S.who === "regalo" ? ` Y si prefieres un detalle más económico, ${T1(alt)} (${fmt(alt.price)}) también es un regalo muy lindo.` : ` Y si prefieres arrancar con algo más liviano, ${T1(alt)} (${fmt(alt.price)}) es excelente para empezar.`) : ""}\n¿Cuál de las dos opciones te sirve más?`, products: alt ? [alt] : undefined, chips: alt ? ["Pagar a cuotas", "Ver la más económica"] : ["Pagar a cuotas", "Contra entrega"] });
+        } else {
+          const a = ask(nextQ() || "use");
+          out.push({ text: `Perfecto, entonces lo importante es que aciertes 🙌 ${a.q}`, chips: a.chips });
+        }
+        return out;
+      }
+      if (S.lastQ === "doubt") {
+        S.lastQ = null;
+        if (/precio|plata|caro/.test(t)) { S.lastQ = "price_why"; return reply("es el presupuesto"); }
+        if (/gustar|le guste/.test(t)) { out.push({ text: `Te entiendo, regalar libros da nervios 😅 Por eso lo enviamos con tarjeta y sin precio, y si llega con cualquier defecto lo cambiamos. ${ask("likes").q}`, chips: Q.likes.chips }); return out; }
+        if (/comparar|otra/.test(t)) { out.push({ text: `¡Bien hecho comparar! ¿Con cuál la estás comparando? Te digo con honestidad las diferencias.`, chips: ["Con una app", "Con otra guía", "Con otro libro de Ensifera"] }); S.lastQ = "competitor"; return out; }
+        out.push({ text: `¡Perfecto! Si quieres te guardo el carrito y te escribo con el resumen. ¿Te dejo el recordatorio por WhatsApp?`, chips: ["Te dejo mi número", "No, gracias"] }); return out;
+      }
+      if (I.expensive.test(t) && !(budget && /presupuesto|hasta|tengo/.test(t))) {
         S.objections.push("precio");
-        const alt = cur && /guia-de-campo-aves|field-guide/.test(cur.handle) ? byH["guia-aves-andes-colombianos"] : cur && cur.cat === "mesa" ? byH["libros-alas-de-colombia-arte-color-vuelo"] : cur && cur.cat === "optica" ? byH["binoculares-megrezo-10-42"] : null;
-        const empath = pick("emp_price", ["Te entiendo perfectamente, es una inversión y vale la pena que la pienses bien.", "Tiene todo el sentido que lo mires con calma; nadie quiere gastar de más.", "Gracias por contármelo con confianza, así te ayudo mejor."]);
-        let value = cur && cur.handle === "guia-de-campo-aves-de-colombia" ? `Míralo así: son **528 páginas, ~2.100 especies y +5.000 ilustraciones** que vas a usar en cada salida durante años. Por eso más de **35.000 personas** ya la tienen. Sale a menos de lo que cuesta una salida de campo con guía.`
-          : cur && cur.cat === "mesa" ? `Un cuadro de arte cuesta varias veces más, y este libro trae ${KB[cur.handle]?.bullets?.[0]?.toLowerCase() || "cientos de fotografías profesionales"}. Es un objeto que se exhibe, se regala y dura toda la vida.`
-          : cur ? `${cur.title} es una herramienta que vas a usar muchísimo; ${KB[cur.handle]?.bullets?.[0] ? "trae " + KB[cur.handle].bullets[0].toLowerCase() : "es de nuestras referencias mejor calificadas"}.`
-          : `Nuestros precios incluyen el envío a ciudades principales, así que no hay sorpresas al final.`;
-        const opts = `\nPara que te quede más cómodo:\n• Puedes pagarlo en **cuotas** (Addi) o **contra entrega**.\n• Si llevas 2 o más, tienes **−${P.comboDiscount * 100}% en el combo**.` + (alt ? `\n• Si prefieres empezar con algo más liviano: ${P1(alt)}.` : "");
-        out.push({ text: `${empath}\n${value}${opts}\n¿Cuál de estas opciones te sirve más?`, products: alt ? [alt] : undefined, chips: ["Pagar a cuotas", "Ver la opción más económica", "Ver combos"] });
-        return out;
+        out.push({ text: `${pick("emp_price", ["Te entiendo, es una inversión.", "Tiene sentido mirarlo con calma.", "Gracias por decírmelo con confianza."])} Para ayudarte de verdad: ¿es más por el presupuesto de este momento, o porque no estás seguro de que sea la indicada para ti?`, chips: ["Es el presupuesto", "No sé si es la indicada", "Busco descuento"] });
+        S.lastQ = "price_why"; return out;
       }
-      if (has(t, I.later)) {
+      if (I.later.test(t)) {
         S.objections.push("lo pienso");
-        out.push({ text: `¡Claro${nm()}, tómate tu tiempo! 😊 Es mejor comprar seguro que comprar rápido.\nPara que no se te pierda, puedo **guardarte el carrito** y enviarte un resumen por WhatsApp con fotos, precio y link. ${cur ? `Y si es para una fecha especial, recuerda que ${shipLine().toLowerCase()}` : ""}\n¿Hay algo puntual que te haga dudar? A veces es una pregunta que te puedo resolver ya.`, chips: ["Te dejo mi número", "¿Y si no me gusta?", "Es por el precio", "Es para un regalo y no sé si le gustará"] });
+        out.push({ text: `¡Claro${nm()}, tómate tu tiempo! Solo por curiosidad, ¿qué es lo que te hace dudar? A veces es una pregunta que resolvemos en un minuto.`, chips: ["El precio", "Si le va a gustar", "Comparar con otra", "Nada, solo lo pienso"] });
+        S.lastQ = "doubt"; return out;
+      }
+      if (I.trust.test(t) || /si no (me|le) gusta/.test(t)) {
+        out.push({ text: `Pregunta muy válida 💚 Somos la editorial de la Guía de campo de las Aves de Colombia (+35.000 vendidas), con tienda física en Cali y 4,9★ en Google. Puedes pagar contra entrega, y si algo llega con defecto, lo cambiamos sin costo.\n¿Prefieres pagar al recibir para estar tranquilo?`, chips: ["Sí, contra entrega", "Prefiero pagar en línea"] });
         return out;
       }
-      if (has(t, I.trust) || /no me gusta|si no le gusta/.test(t)) {
-        out.push({ text: `Pregunta muy válida 💚 Te cuento por qué puedes comprar tranquilo:\n• Somos la editorial de la **Guía de campo de las Aves de Colombia** (+35.000 ejemplares) y tenemos **tienda física en Cali**.\n• **4,9★ en Google**: “${window.REVIEWS[1].text.slice(0, 90)}…”\n• Pago por pasarela certificada, o **contra entrega** si prefieres pagar al recibir.\n• Si llega con cualquier defecto, **lo cambiamos sin costo**.\n¿Te gustaría pagar contra entrega para que estés 100% tranquilo?`, chips: ["Sí, contra entrega", "Prefiero pagar en línea"] });
-        return out;
-      }
-      if (has(t, I.app)) {
+      if (I.app.test(t)) {
         const g = byH["guia-de-campo-aves-de-colombia"]; S.product = g.handle;
-        out.push({ text: `¡Las apps son geniales y se complementan perfecto con la guía! 📱+📗\nLa diferencia en campo:\n• **Sin señal ni batería** la guía siempre funciona (y en el bosque casi nunca hay señal).\n• Te deja **comparar especies parecidas lado a lado**: machos, hembras, juveniles y en vuelo.\n• Usa la misma taxonomía **eBird/Clements**, así que tus listas cuadran, y trae **QR** a recursos digitales.\nPor eso los guías profesionales siguen llevando la McMullan en la mochila. ¿Quieres verla?`, products: [g], chips: ctaChips(g) });
-        return out;
-      }
-      if (has(t, I.updated)) {
-        out.push({ text: `Sí 🙌 La **Guía de campo** usa taxonomía **eBird/Clements (octubre 2022)** e incluye QR con recursos digitales; las guías regionales también siguen Clements/eBird. La de **Mamíferos** registra las **553 especies** conocidas a inicios de 2025.\n¿Cuál te interesa?`, chips: ["Guía de campo", "Mamíferos", "Guías regionales"] });
-        return out;
-      }
-      if (has(t, I.english)) {
-        const f = byH["guia-field-guide-to-the-birds-of-colombia"]; S.product = f.handle;
-        out.push({ text: `¡Sí la tenemos! 🇬🇧 ${P1(f)}: la misma referencia (≈2.100 especies, +5.000 ilustraciones) escrita en inglés. Y si es para regalar a alguien de afuera, **Las Aves Más Hermosas** y **Aves Silvestres** traen textos en español e inglés.`, products: [f, byH["libros-las-aves-mas-hermosas-de-colombia"]], chips: ctaChips(f) });
-        return out;
-      }
-      if (has(t, I.invoice)) { out.push({ text: `Sí, emitimos **factura electrónica** a persona natural o empresa (NIT). En el pago marcas “Necesito factura” y escribes razón social, NIT y correo. ¿Es para una compra corporativa?`, chips: ["Sí, para empresa", "No, es personal"] }); return out; }
-      if (has(t, I.wholesale)) { out.push({ text: `¡Qué bien! 🙌 Para colegios, universidades, librerías y compras por cantidad manejamos **condiciones especiales**. Te paso con el área comercial para cotizarte. ¿Cuántas unidades y de qué títulos más o menos?`, cta: "wa" }); return out; }
-      if (has(t, I.tours)) { out.push({ text: `Las salidas de avistamiento las organiza **Ensifera Nature** en Cali (tienen 4,9★ en Google 🐦). Para fechas y disponibilidad te conecto con el equipo. Mientras tanto, la **Guía de las Aves del Occidente Colombiano** es perfecta para llevar al tour.`, products: [byH["guia-aves-occidente-colombiano"]], cta: "wa" }); return out; }
-      if (has(t, I.store) && !has(t, I.shipping)) { out.push({ text: `Nuestra tienda física es **${B.store.label}** 📍\nHorario: ${B.hours}.\nTambién puedes comprar aquí y **recogerlo en tienda** en 2 horas, sin costo. ¿Te queda cerca?`, chips: ["Sí, lo recojo", "Prefiero envío a domicilio"] }); return out; }
-      if (has(t, I.shipping) || (city && !region)) {
-        if (!S.city) { out.push({ text: `¡Enviamos a toda Colombia! 🚚 ${P.freeShippingNote}; a otros municipios tiene un pequeño recargo.\n¿A qué ciudad o municipio te lo enviaríamos? Así te digo el costo y el tiempo exactos.`, chips: ["Bogotá", "Medellín", "Cali", "Otro municipio"] }); return out; }
-        out.push({ text: `${shipLine()} 🚚 Te llega con número de guía por WhatsApp.${cur ? `\n¿Te envío ${P1(cur)} a ${S.city}?` : "\n¿Qué te gustaría recibir?"}`, chips: cur ? ctaChips(cur) : ["Ver más vendidos", "Es un regalo"] });
-        return out;
-      }
-      if (has(t, I.payment)) {
-        out.push({ text: `Puedes pagar como te quede más cómodo 💳\n• Tarjeta crédito/débito\n• PSE\n• Nequi / Bancolombia\n• Transferencia Bancolombia o **Llave (Bre-B)**\n• **A cuotas con Addi**\n• **Contra entrega** en ciudades principales\nTodo por pasarela segura. ¿Con cuál te gustaría?`, chips: ["Contra entrega", "A cuotas", "Tarjeta o PSE"] });
-        return out;
-      }
-      if (has(t, I.binos)) {
-        S.persona = S.persona || "campo";
-        const lst = /nino|nina|hijo|hija/.test(t) ? ["binoculares-aurosports-10x25"] : /mejorar|profesional|mejor|vortex/.test(t) ? ["binoculares-vortex-optics-triumph-hd-10-42", "binoculares-vortex-diamondback-hd-8-42"] : ["binoculares-megrezo-10-42", "binoculares-vortex-optics-triumph-hd-10-42", "binoculares-aurosports-10x25"];
-        out.push({ text: `Te lo explico fácil 🔭\n• **Para empezar:** Megrezo 10×42 (${fmt(byH["binoculares-megrezo-10-42"].price)}) con soporte para celular.\n• **Calidad/precio:** Vortex Triumph HD 10×42 (${fmt(byH["binoculares-vortex-optics-triumph-hd-10-42"].price)}), óptica HD, impermeables y **garantía Vortex de por vida**.\n• **Para niños:** Aurosports 10×25, livianos y de bolsillo.\n¿Para quién son y cada cuánto saldrías a pajarear?`, products: lst.map((h) => byH[h]) });
+        out.push(answerThenProbe(`¡Las apps son geniales y se complementan con la guía! La diferencia en campo: la guía no necesita señal ni batería y te deja comparar especies parecidas lado a lado. Además usa la misma taxonomía de eBird, así que tus listas cuadran.`, [g]));
         return out;
       }
       if (/(contiene|trae|tiene|incluye|estan).*(andes|regional|region)|(andes|regional).*(contiene|trae|incluye)/.test(t)) {
         const g = byH["guia-de-campo-aves-de-colombia"]; S.product = g.handle;
-        out.push({ text: `¡Sí! 🙌 La **Guía de campo de las Aves de Colombia** trae **todas las aves del país** (~2.100 especies), incluidas todas las de la guía de los Andes y las demás regionales.\nLa diferencia: las regionales son más livianas para la mochila; la nacional es la referencia completa.${giftL(g)}\n¿A qué ciudad te la enviamos? 😊`, products: [g], chips: ctaChips(g) });
+        out.push({ text: `¡Sí! La **Guía de campo de las Aves de Colombia** trae todas las aves del país (~2.100 especies), incluidas las de los Andes. La regional es más liviana; la nacional es la completa.\n¿Vas a pajarear solo en los Andes o también en otras regiones? Con eso te digo cuál te rinde más.`, products: [g], chips: ["Solo en los Andes", "En varias regiones"] });
+        S.lastQ = "where"; return out;
+      }
+
+      /* 4. preguntas informativas: respuesta corta + 1 pregunta */
+      if (I.updated.test(t)) { out.push(answerThenProbe(`Sí 🙌 La Guía de campo usa taxonomía eBird/Clements (octubre 2022) y la de Mamíferos registra las 553 especies conocidas a 2025.`)); return out; }
+      if (I.english.test(t)) { const f = byH["guia-field-guide-to-the-birds-of-colombia"]; S.product = f.handle; out.push({ text: `¡Sí! Tenemos la **Field Guide to the Birds of Colombia** (${fmt(f.price)}), la misma referencia escrita en inglés. ¿Es para ti o para alguien que viene de afuera?`, products: [f], chips: ["Para mí", "Para un visitante"] }); S.lastQ = "who"; return out; }
+      if (I.invoice.test(t)) { out.push({ text: `Sí, emitimos factura electrónica a persona o empresa (NIT); en el pago marcas “Necesito factura”. ¿La compra es para la empresa?`, chips: ["Sí, para empresa", "No, personal"] }); return out; }
+      if (I.store.test(t) && !I.shipping.test(t)) { out.push({ text: `Estamos en ${B.store.label} (${B.hours}). También puedes comprar aquí y recogerlo en 2 horas sin costo. ¿Te queda cerca o prefieres que te lo enviemos?`, chips: ["Lo recojo", "Envío a domicilio"] }); return out; }
+      if (I.shipping.test(t) || (city && prevQ === "city")) {
+        if (!S.city) { out.push({ text: `¡Enviamos a toda Colombia! A ciudades principales va gratis. ¿A qué ciudad sería? Así te digo la fecha exacta.`, chips: Q.city.chips }); S.lastQ = "city"; return out; }
+        const info = `¡Perfecto! ${ship().charAt(0).toUpperCase() + ship().slice(1)} 🚚`; S.lastQ = "closing";
+        if (cur && S.recommended) { out.push({ text: `${info}\n${channel === "web" ? "¿Te la agrego al carrito?" : "¿Te envío el link de pago?"}`, products: [cur], chips: close(cur) }); return out; }
+        out.push(answerThenProbe(info)); return out;
+      }
+      if (I.payment.test(t) && !I.price.test(t)) { out.push({ text: `Puedes pagar con tarjeta, PSE, Nequi, transferencia Bancolombia o Llave, a cuotas, o contra entrega en ciudades principales. ¿Cuál te queda más cómoda?`, chips: ["Contra entrega", "A cuotas", "Tarjeta o PSE"] }); return out; }
+      if (I.binos.test(t)) {
+        S.who = S.who || "yo"; S.use = "campo"; S.interest.push("binos");
+        if (!S.level) { const a = ask("level"); out.push({ text: `¡Claro! Para recomendarte bien los binoculares, ${low(a.q)}`, chips: a.chips }); return out; }
+        if (!S.recommended || changed) { out.push(recommendMsg()); return out; }
+        const h = S.level === "inicio" ? "binoculares-megrezo-10-42" : "binoculares-vortex-optics-triumph-hd-10-42";
+        const p = byH[h]; S.product = h;
+        out.push({ text: S.level === "inicio" ? `Para empezar te recomiendo los ${T1(p)} (${fmt(p.price)}): 10×42, livianos y con soporte para tomar fotos con el celular. Tip: 10×42 es el aumento más usado en pajareo, no necesitas más.\n¿Ya tienes guía para identificar lo que veas?` : `Si ya pajareas, los ${T1(p)} (${fmt(p.price)}) son el salto de calidad: óptica HD, impermeables y garantía Vortex de por vida.\n¿Pajareas más en bosque cerrado o en espacios abiertos?`, products: [p], chips: S.level === "inicio" ? ["Aún no", "Sí, ya tengo"] : ["Bosque", "Espacios abiertos"] });
         return out;
       }
-      if (region) {
-        const g = byH[region.guide]; S.product = g.handle;
-        const extra = region.cartilla[0] && byH[region.cartilla[0]];
-        out.push({ text: `¡${region.name} es espectacular para pajarear! 🌿 Para esa zona te recomiendo ${P1(g)}: ${g.desc.split("\n")[0].trim().replace(/\.$/, "").replace(/^Una guía de campo con/, "trae")}. Es liviana para la mochila.${extra ? `\nSi vas con niños, súmale la ${extra.title} (${fmt(extra.price)}).` : ""}\n¿La quieres sola o en combo con la libreta de campo?`, products: [g, extra].filter(Boolean), chips: ["Sola", "En combo", "Quiero la guía nacional completa"] });
+      if (I.price.test(t) && !cur && /(guia|guias|aves|libro|libros|mamifer)/.test(t)) { S.product = /mamifer/.test(t) ? "guia-ilustrada-de-los-mamiferos-de-colombia" : "guia-de-campo-aves-de-colombia"; return reply(raw); }
+      if (I.price.test(t) && cur) {
+        const g = gift(cur);
+        const why = S.recommended ? "" : ask(nextQ() || "city");
+        out.push({ text: `${T1(cur)} está en ${price(cur)}${g ? ` y va con ${g} de obsequio 🎁` : ""}; ${ship()}.\n${why ? why.q : channel === "web" ? "¿Te la agrego al carrito?" : "¿Te envío los datos para pagar y la separamos hoy? 😊"}`, products: [cur], chips: why ? why.chips : close(cur) });
         return out;
       }
-      if (/combo|combos|en combo/.test(t)) {
-        const base = cur || byH["guia-de-campo-aves-de-colombia"];
-        const c = (KB[base.handle]?.combo || ["accesorios-libreta-notas-pajarear-campo"]).map((h) => byH[h]).filter(Boolean).slice(0, 2);
-        const tot = base.price + c.reduce((a, p) => a + p.price * (1 - P.comboDiscount), 0);
-        out.push({ text: `Así quedaría tu combo con ${P1(base)} 🎁\n${c.map((p) => `+ ${p.title}: ~~${fmt(p.price)}~~ **${fmt(p.price * (1 - P.comboDiscount))}**`).join("\n")}\n**Total: ${fmt(tot)}**${S.city ? " · " + shipLine() : " · envío incluido a ciudades principales"}\n¿Te lo armo?`, products: c, chips: ["Sí, arma el combo", "Solo el principal"], action: null });
-        S.pendingCombo = [base.handle, ...c.map((p) => p.handle)];
-        return out;
-      }
-      if (/si,? arma el combo/.test(t) && S.pendingCombo) {
-        out.push({ text: `¡Listo! Armé tu combo en el carrito 🛒✨ ¿Vamos a pagar?`, action: { type: "combo", handles: S.pendingCombo }, chips: ["Ir a pagar", "Seguir viendo"] });
-        return out;
-      }
-      if (has(t, I.compare) && !prods[0]) {
-        out.push({ text: `¡Con gusto te ayudo a decidir! Dime para qué lo quieres y te digo cuál es el indicado:`, chips: ["Identificar aves en campo", "Regalo especial", "Para la sala", "Para niños", "Mamíferos"] });
-        return out;
-      }
-      if (has(t, I.gift)) {
-        S.persona = "regalo";
-        const who = (t.match(/\b(papa|mama|padre|madre|esposo|esposa|novio|novia|amigo|amiga|abuelo|abuela|jefe|hijo|hija)\b/) || [])[1];
-        const list = recommend("regalo", S.budget);
-        out.push({ text: `¡Qué lindo detalle${who ? ` para tu ${ACC[who] || who}` : ""}! 🎁 Un libro de Ensifera es de esos regalos que se quedan para siempre en la sala.\nEstos son los que más se regalan:\n• **Las Aves Más Hermosas de Colombia**: ~1.000 fotos, pasta dura de lujo. El que más impresiona.\n• **Mamíferos de Colombia**: la primera guía ilustrada del país, para el curioso de la naturaleza.\n• **Mariposas Andinas**: gran formato, Colombia es N.º 1 en mariposas del mundo.\nLo enviamos con **empaque de regalo y tu mensaje en una tarjeta**. ¿A la persona le gusta más salir al campo o tener cosas bonitas en casa?`, products: list, chips: ["Le gusta el campo", "Cosas bonitas para la casa", "Es un niño"] });
-        return out;
-      }
-      if (has(t, I.kids)) {
-        S.persona = "ninos";
-        out.push({ text: `¡Me encanta! 🖍️ Para niños funcionan muy bien:\n• **Cartillas para colorear** (${fmt(24800)} c/u): 16 especies por región con QR. Llevando 3 queda un regalo económico y súper educativo.\n• **Binoculares Aurosports 10×25**: livianos y de bolsillo.\n• **Libreta de campo** para que anote sus avistamientos.\n¿Qué edad tiene?`, products: recommend("ninos"), chips: ["Menos de 7 años", "7 a 12 años", "Adolescente"] });
-        return out;
-      }
-      if (has(t, I.decor)) { S.persona = "decorar"; out.push({ text: `Para lucirse en la sala o la biblioteca, nada como nuestros **libros de gran formato** ✨ Pasta dura, papel premium y fotografía de clase mundial:`, products: recommend("decorar", S.budget), chips: ["¿Cuál es el más vendido?", "¿Hacen empaque de regalo?"] }); return out; }
-      if (has(t, I.science)) { S.persona = "ciencia"; const m = byH["guia-ilustrada-de-los-mamiferos-de-colombia"]; out.push({ text: `¡Qué bueno tener a alguien de ciencia por aquí! 🔬 Para trabajo técnico te recomiendo:\n• **Mamíferos de Colombia**: 553 especies, 13 órdenes, mapas y estado de conservación (IUCN, MinAmbiente, CITES).\n• **Guía de campo de Aves**: taxonomía eBird/Clements y ~2.000 mapas.\n¿En qué grupo trabajas?`, products: [m, byH["guia-de-campo-aves-de-colombia"]], chips: ["Aves", "Mamíferos", "Monitoreo con cámaras trampa"] }); return out; }
-      if (has(t, I.field) || /voy a empezar|empezar|principiante/.test(t)) {
-        S.persona = "campo";
-        out.push({ text: `¡Bienvenido al mundo del pajareo! 🐦 El kit con el que empieza la mayoría:\n1. **Guía de campo de las Aves de Colombia**, la referencia #1 (35.000 vendidas).\n2. **Binoculares Megrezo 10×42**, ideales para comenzar.\n3. **Libreta de campo** para tus registros.\nSi vas a una región puntual, una guía regional ($64.800–$69.800) es más liviana. ¿Dónde vas a pajarear?`, products: recommend("campo", S.budget), chips: ["Andes", "Caribe", "Amazonía", "Por todo el país"] });
-        return out;
-      }
-      if (prods[0] && !budget) { /* la mención de producto manda: se atiende más abajo */ }
-      else if (/hasta \$?100|100 mil|100k/.test(t) || (budget && budget <= 120000)) { const l = recommend(S.persona || "campo", S.budget || 100000); out.push({ text: `¡Perfecto! Con ${fmt(budget || 100000)} hay opciones muy buenas 👌`, products: l, chips: ["Ver combos", "¿Cuánto demora el envío?"] }); return out; }
-      else if (/hasta \$?250|250 mil/.test(t) || (budget && budget <= 300000)) { const l = recommend(S.persona || "regalo", S.budget || 250000); out.push({ text: `¡Genial! Con ${fmt(budget || 250000)} puedes llevar verdaderas joyas 💎`, products: l, chips: ["¿Cuál me recomiendas?", "¿Tienen empaque de regalo?"] }); return out; }
-      else if (budget) { out.push({ text: `¡Perfecto! Con ese presupuesto te recomiendo lo mejor de la casa ✨`, products: recommend(S.persona || "regalo", budget), chips: ["Arma un combo", "¿Cuánto demora el envío?"] }); return out; }
-      if (/sin limite|lo mejor/.test(t)) { out.push({ text: `Entonces te muestro lo más especial de la casa ✨`, products: [byH["libros-las-aves-mas-hermosas-de-colombia"], byH["guia-de-campo-aves-de-colombia"], byH["binoculares-vortex-optics-triumph-hd-10-42"]], chips: ["Arma un combo", "¿Cuál es el más vendido?"] }); return out; }
-      if (/mas vendido|favorit|recomiendas|cual me recomiendas/.test(t)) { const g = byH["guia-de-campo-aves-de-colombia"]; S.product = g.handle; out.push({ text: `El más vendido de la historia de Ensifera es la **Guía de campo de las Aves de Colombia**: +35.000 ejemplares y está entre las 25 mejores guías de aves del mundo 🏆. Para regalo, el favorito es **Las Aves Más Hermosas de Colombia**.`, products: [g, byH["libros-las-aves-mas-hermosas-de-colombia"]], chips: ctaChips(g) }); return out; }
-      if (has(t, I.price) && cur) {
-        out.push({ text: `${P1(cur)} 💚${giftL(cur)}\n${shipLine()}\nPuedes pagar con tarjeta, PSE, Nequi, transferencia Bancolombia o Llave. ${S.city ? "¿Te envío los datos para pagar y separamos tu pedido hoy? 😊" : "¿Desde qué ciudad nos escribes? 😊"}`, products: [cur], chips: ctaChips(cur) });
-        return out;
-      }
+      if (I.compare.test(t) && !prods[0]) { const a = ask(nextQ() || "who"); out.push({ text: `¡Te ayudo a decidir! Más que la “mejor”, buscamos la indicada para ti. ${a.q}`, chips: a.chips }); return out; }
+      if (budget) { S.budget = budget; out.push(answerThenProbe(`Perfecto, con ${fmt(budget)} hay muy buenas opciones.`)); return out; }
+
+      /* 5. mención de producto: 1 frase de valor + pregunta del porqué */
       if (prods[0]) {
         const p = prods[0], k = KB[p.handle];
-        out.push({ text: `${P1(p)}\n${k ? k.hook + "\n" + k.bullets.slice(0, 4).map((b) => "• " + b).join("\n") : p.desc.split("\n").slice(0, 2).join(" ").slice(0, 260)}\n${giftL(p)}\n${shipLine()} ${S.city ? "¿Es para ti o para regalar?" : "¿Desde qué ciudad nos escribes? 😊"}`, products: [p], chips: ctaChips(p) });
-        askCaptureIfNeeded(out);
-        return out;
+        if (prods[1] && prods[1].handle !== p.handle && KB[p.handle] && KB[prods[1].handle]) {
+          const q = prods[1];
+          out.push({ text: `¡Te interesan dos joyas! ${T1(p)} (${fmt(p.price)}) y ${T1(q)} (${fmt(q.price)}). Tip: llevándolas juntas tienes −${P.comboDiscount * 100}% en la segunda${gift(p) || gift(q) ? " y cada una trae su obsequio" : ""}.\n¿Son las dos para ti o una es para regalar?`, products: [p, q], chips: ["Las dos para mí", "Una es regalo"] });
+          S.pendingCombo = [p.handle, q.handle]; S.lastQ = "who"; return out;
+        }
+        const one = k ? k.hook : p.desc.split("\n")[0].slice(0, 140);
+        out.push(answerThenProbe(`${pick("p_open", ["¡Buena elección para mirar!", "¡Esa es de las favoritas!", "¡Me encanta que preguntes por esa!"])} ${T1(p)}. ${one}`, [p]));
+        captureNudge(out); return out;
       }
-      if (has(t, I.buy)) {
-        if (cur) out.push({ text: `¡Excelente elección${nm()}! 🎉 ${P1(cur)}.\n${shipLine()}\n${channel === "web" ? "¿Lo agregamos y te llevo al pago seguro?" : "¿Te envío el link de pago o prefieres pagar contra entrega?"}`, products: [cur], chips: ctaChips(cur) });
-        else out.push({ text: `¡Me encanta! ¿Cuál producto te gustaría llevar? Escríbeme el nombre o elige uno:`, products: [byH["guia-de-campo-aves-de-colombia"], byH["libros-las-aves-mas-hermosas-de-colombia"], byH["guia-ilustrada-de-los-mamiferos-de-colombia"]] });
-        return out;
-      }
-      if (/le gusta el campo/.test(t)) { out.push({ text: `Entonces va a amar la **Guía de campo** o la de **Mamíferos** 📗 Son libros que se usan, no solo se miran.`, products: [byH["guia-de-campo-aves-de-colombia"], byH["guia-ilustrada-de-los-mamiferos-de-colombia"]], chips: ["Guía de aves", "Mamíferos", "Ver combos"] }); return out; }
-      if (/cosas bonitas|para la casa/.test(t)) { out.push({ text: `Entonces **Las Aves Más Hermosas de Colombia** es la apuesta segura ✨ Gran formato, ~1.000 fotos y pasta dura de lujo. Es nuestro regalo estrella.`, products: [byH["libros-las-aves-mas-hermosas-de-colombia"], byH["libros-mariposas-andinas-de-colombia"]], chips: ctaChips(byH["libros-las-aves-mas-hermosas-de-colombia"]) }); return out; }
-      if (/es para mi/.test(t)) { out.push({ text: `¡Qué bien! ¿Ya pajareas o estás empezando? Así te digo si te conviene la nacional completa o una regional más liviana.`, chips: ["Ya pajareo", "Estoy empezando", "Voy de viaje a una región"] }); return out; }
-      if (has(t, I.thanks)) { out.push({ text: pick("thx", [`¡Con mucho gusto${nm()}! 💚 ¿Te ayudo con algo más o seguimos con tu pedido?`, `¡A ti! 🐦 Aquí estoy si te surge cualquier duda.`]), chips: ["Ir a pagar", "Tengo otra duda"] }); return out; }
-      if (has(t, I.greet)) { out.push(...welcome()); return out; }
-      if (nameM && S.name) { out.push({ text: `¡Mucho gusto, ${S.name}! 😊 ${cur ? `Sigamos con ${P1(cur)}: ¿te resuelvo algo más o te lo separo?` : "¿Qué estás buscando hoy: algo para ti o un regalo?"}`, chips: cur ? ctaChips(cur) : ["Es para mí", "Es un regalo", "Para niños"] }); return out; }
-      if (has(t, I.yes) && cur) { out.push({ text: `¡Perfecto! ${P1(cur)} ${shipLine()}`, products: [cur], chips: ctaChips(cur) }); return out; }
-      if (has(t, I.no)) { out.push({ text: `¡Sin problema! ¿Hay algo más que te gustaría saber? Puedo contarte de envíos, pagos o ayudarte a comparar.`, chips: ["Envíos", "Medios de pago", "Comparar opciones"] }); return out; }
-      if (/otra duda|tengo una pregunta/.test(t)) { out.push({ text: `¡Claro! Pregúntame lo que quieras: envíos, pagos, qué libro elegir, diferencias entre guías… 😊` }); return out; }
 
-      out.push({ text: pick("fallback", [`Mmm, quiero asegurarme de entenderte bien${nm()} 🤔 ¿Me cuentas si buscas una guía para identificar aves, un libro para regalar o algo para niños?`, `¡Buena pregunta! Para no darte una respuesta a medias, ¿me das un poco más de detalle? También puedo pasarte con un asesor del equipo.`]), chips: ["Guía para identificar", "Libro para regalar", "Para niños", "Hablar con un asesor"] });
+      /* 6. respuestas a la pregunta en curso */
+      if (/(las dos para mi)/.test(t) && S.pendingCombo) { out.push({ text: `¡Gran combo! Te las dejo juntas con el descuento. ¿Te las agrego al carrito?`, chips: ["Sí, agrégalas", "Primero una pregunta"] }); S.lastQ = "combo"; return out; }
+      if (S.lastQ === "combo" && /si/.test(t) && S.pendingCombo) { out.push({ text: `¡Listo, combo en tu carrito! 🛒 ${S.city ? "¿Vamos a pagar?" : ask("city").q}`, action: { type: "combo", handles: S.pendingCombo }, chips: S.city ? ["Ir a pagar"] : Q.city.chips }); return out; }
+      if (S.lastQ === "where" && /solo en los andes/.test(t)) { S.region = "andes"; S.where = "region"; }
+      if (S.lastQ === "where" && /varias regiones/.test(t)) S.where = "pais";
+      if (S.city && prevQ === "city") {
+        S.lastQ = "closing";
+        if (S.recommended) { const p = byH[S.recommended]; out.push({ text: `¡Qué bien! ${ship().charAt(0).toUpperCase() + ship().slice(1)}.\n${channel === "web" ? "¿Te la agrego al carrito?" : "¿Te envío los datos para pagar y la separamos hoy? 😊"}`, products: [p], chips: close(p) }); return out; }
+        out.push(answerThenProbe(`¡Perfecto! ${ship().charAt(0).toUpperCase() + ship().slice(1)}.`)); return out;
+      }
+      if (I.thanks.test(t) && !changed) { out.push({ text: pick("thx", [`¡Con gusto${nm()}! Antes de que te vayas: ¿te quedó alguna duda o te muestro cómo es por dentro?`, `¡A ti! Si quieres te guardo lo que vimos y te escribo con el resumen. ¿Te parece?`]), chips: ["¿Cómo es por dentro?", "Te dejo mi número", "Todo claro"] }); return out; }
+      if (ready() && !S.recommended) { out.push(recommendMsg()); captureNudge(out); return out; }
+      if (ready() && S.recommended && changed) { out.push(recommendMsg(pick("rec2", ["Entonces ajusto mi recomendación:", "Con eso, mejor te recomiendo"]))); return out; }
+      const k = nextQ();
+      if (k && (S.who || S.use || S.likes || S.level)) { const a = ask(k); out.push({ text: `${pick("ack", ["¡Entiendo!", "¡Perfecto!", "¡Qué bien!", "Listo."])} ${a.q}`, chips: a.chips }); return out; }
+
+      /* 7. cortesía y cierre de conversaciones que se apagan */
+      if (I.greet.test(t)) { out.push(...welcome()); return out; }
+      if (nameM && S.name) { const a = ask(nextQ() || "who"); out.push({ text: `¡Mucho gusto, ${S.name}! ${a.q}`, chips: a.chips }); return out; }
+      if (I.no.test(t)) { out.push({ text: `¡Sin problema! ¿Hay algo que te gustaría saber? Envíos, pagos o comparar opciones.`, chips: ["Envíos", "Pagos", "Comparar"] }); return out; }
+      const a = ask(nextQ() || "who");
+      out.push({ text: `${pick("fb", ["Quiero entenderte bien para no recomendarte cualquier cosa 🙂", "Cuéntame un poquito más para ayudarte mejor."])} ${a.q}`, chips: [...a.chips.slice(0, 2), "Hablar con un asesor"] });
       return out;
     }
     return { reply: (r) => reply(r).map((m) => ((m.text = m.text.replace(/\n{2,}/g, "\n")), m)), welcome, state: S, channel };

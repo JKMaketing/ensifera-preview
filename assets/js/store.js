@@ -190,7 +190,7 @@
 
     <section class="story" id="story">
       <div class="wrap story-inner">
-        <div class="story-sticky"><img class="book3d" id="book3d" src="assets/img/ui/libro-abierto.webp" alt="Páginas interiores de la Guía de campo de las Aves de Colombia" loading="lazy" width="1100" height="825"></div>
+        <div class="story-sticky"><img class="book3d" id="book3d" src="assets/img/ui/libro-abierto.webp" alt="Páginas interiores de la Guía de campo de las Aves de Colombia" loading="lazy" width="1100" height="825"><div class="story-dots" id="storyDots"><i class="on"></i><i></i><i></i></div></div>
         <div class="story-steps">
           <div class="step"><span class="eyebrow on-dark">Por dentro de la guía</span><div class="num">2.100</div><h3>especies de aves, en una sola guía</h3><p>La Guía de campo de las Aves de Colombia reúne en 528 páginas lo que necesitas para reconocer las especies del país, saber dónde están y entender cómo viven.</p></div>
           <div class="step"><div class="num">5.000+</div><h3>ilustraciones a mano de Miles McMullan</h3><p>Machos, hembras, juveniles y aves en vuelo. Siluetas de referencia e índices rápidos por familia para identificar en segundos, aun sin señal.</p></div>
@@ -292,7 +292,7 @@
     $("#unmute").addEventListener("click", (e) => { const v = phone.querySelector("video"); if (!v) return; v.muted = !v.muted; v.play(); e.target.textContent = v.muted ? "🔊 Activar sonido" : "🔇 Silenciar"; T.ev("video_unmute", {}); });
     // story steps
     const steps = $$(".step");
-    const so = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("on", e.isIntersecting)), { rootMargin: "-40% 0px -40% 0px" });
+    const so = new IntersectionObserver((es) => { es.forEach((e) => e.target.classList.toggle("on", e.isIntersecting)); const i = steps.findIndex((x) => x.classList.contains("on")); if (i >= 0) $$("#storyDots i").forEach((d, k) => d.classList.toggle("on", k === i)); }, { rootMargin: innerWidth < 860 ? "-50% 0px -35% 0px" : "-40% 0px -40% 0px" });
     steps.forEach((s) => so.observe(s));
   }
   function showRegion(id, user) {
