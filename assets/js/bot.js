@@ -31,7 +31,7 @@
     invoice: /\b(factura|nit|empresa|rut|cuenta de cobro)\b/,
     wholesale: /\b(por mayor|al mayor|mayorista|colegio|universidad|institucion|biblioteca publica|distribuidor|libreria|varias unidades|cantidad)\b/,
     tours: /\b(tour|tours|excursion|salida guiada|avistamiento guiado|guia turistico)\b/,
-    store: /\b(tienda fisica|tienda|direccion|donde (estan|quedan|queda)|ubicad|visitar|horario|abren|cierran|local)\b/,
+    store: /\b(punto de venta|punto fisico|en fisico|donde (puedo )?(comprar|conseguir)|tienda fisica|tienda|direccion|donde (estan|quedan|queda)|ubicad|visitar|horario|abren|cierran|local)\b/,
     shipping: /\b(envio|envios|enviar|envian|domicilio|llega|llegan|demora|tarda|dias|despach|transportadora|a mi casa|recoger)\b/,
     payment: /\b(pago|pagar|tarjeta|credito|debito|pse|nequi|daviplata|contra ?entrega|efectivo|cuotas|addi|transferencia|bancolombia|consignar)\b/,
     price: /\b(precio|cuanto (vale|cuesta|es|sale|tiene)|valor|costo|vale|cuestan|valen)\b/,
@@ -57,8 +57,10 @@
     for (const p of CAT) {
       if (hits.some((x) => x.h === p.handle)) continue;
       const words = norm(p.title).split(" ").filter((w) => w.length > 4 && !["guia", "colombia", "colombiana", "colombiano", "binoculares", "cartilla", "colorear", "libro", "libros", "campo", "pajarear", "notas", "field", "guide", "birds", "ilustrada", "regional"].includes(w));
-      const s = words.filter((w) => t.includes(w)).length;
-      if (s) hits.push({ h: p.handle, s });
+      let s = words.filter((w) => t.includes(w)).length;
+      if (s && p.cat === "ninos" && !/cartilla|colorear|nino|nina/.test(t)) s -= 0.6;
+      if (s && p.cat === "guias" && /guia/.test(t)) s += 0.5;
+      if (s > 0) hits.push({ h: p.handle, s });
     }
     return hits.sort((a, b) => b.s - a.s).map((x) => byH[x.h]);
   }
@@ -69,8 +71,9 @@
     return null;
   }
   function findCity(t) {
-    const REG = new Set(["los andes", "andes", "caribe", "amazonas", "pacifico", "orinoquia", "la montana"]);
+    const REG = new Set(["los andes", "andes", "caribe", "amazonas", "pacifico", "orinoquia", "la montana", "colombia", "mamiferos", "la union", "la vega", "el campo"]);
     const list = CITIES().filter((o) => o.n.length > 3 && !REG.has(o.n) && new RegExp("\\b" + o.n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(t));
+    if (/\bbogota\b/.test(t) && !list.length) return { c: "Bogotá, D.C.", d: "Bogotá, D.C.", n: "bogota" };
     return list.sort((a, b) => b.n.length - a.n.length)[0] || null;
   }
   function parseBudget(t) {
@@ -243,12 +246,39 @@
       const changed = snap !== JSON.stringify([S.who, S.use, S.level, S.where, S.likes, S.age, S.region, [...new Set(S.interest)].join()]);
       const cur = S.product && byH[S.product];
 
+      /* 0. visitantes que escriben en inglés (vistos en la bandeja real) */
+      const EN = /\b(hello|hi there|thank you|thanks|i want|i would like|price|how much|book|guide|shipping|buy|english)\b/.test(t) && !/\b(hola|gracias|quiero|precio|libro|guia|envio)\b/.test(t);
+      if (EN) {
+        const f = byH["guia-field-guide-to-the-birds-of-colombia"]; S.product = f.handle; S.lang = "en";
+        if (/thank/.test(t) && S.turns > 1) { out.push({ text: `You're welcome! 🐦 Anything else I can help you with?`, chips: ["Shipping", "Talk to an advisor"] }); return out; }
+        out.push({ text: `Hi! I'm Ensi from Ensifera 🐦 We have the **Field Guide to the Birds of Colombia** in English (${fmt(f.price)}): ~2,100 species, 5,000+ illustrations and ~2,000 maps.\nAre you birding in Colombia soon, or is it a gift?`, products: [f], chips: ["Birding trip", "It's a gift", "Talk to an advisor"] });
+        return out;
+      }
+      if (S.lang === "en" && /(birding trip|gift|trip|soon|next week|month)/.test(t)) {
+        const f = byH["guia-field-guide-to-the-birds-of-colombia"];
+        out.push({ text: /gift/.test(t) ? `Lovely! It ships with a gift card and no price on the package. Where should we send it?` : `Great! Tip: if you'll visit one region (e.g. Cali, Santa Marta or the Coffee Region), ask me for the lighter regional guide too. Where should we ship it, or would you pick it up in Cali or Bogotá?`, products: [f], chips: ["Bogotá", "Cali", "Other city"] });
+        return out;
+      }
       /* 1. relevos y casos sensibles */
       if (I.complaint.test(t)) { out.push({ text: `Uy, lo siento mucho${nm()} 🙏 Eso hay que resolverlo ya. Te paso con una persona del equipo con prioridad. ¿Me compartes el número de pedido o el celular con el que compraste?`, cta: "wa" }); return out; }
       if (I.human.test(t) && !/link/.test(t)) { out.push({ text: `¡Claro${nm()}! Te paso con un asesor por WhatsApp (${B.hours}) y le dejo el resumen de lo que hablamos, para que no repitas nada.`, cta: "wa" }); return out; }
       if (I.wholesale.test(t)) { out.push({ text: `¡Qué bien! Para colegios, librerías y compras por cantidad hay condiciones especiales. ¿Más o menos cuántas unidades y de qué títulos? Con eso le paso el caso al área comercial.`, cta: "wa" }); return out; }
       if (I.tours.test(t)) { out.push({ text: `Las salidas de avistamiento las organiza Ensifera Nature en Cali (4,9★ en Google). Te conecto con el equipo para fechas. ¿Ya tienes guía para llevar al tour?`, cta: "wa", chips: ["Aún no", "Sí, ya tengo"] }); return out; }
 
+      /* 2b. intención alta (mensaje típico del anuncio: "Hola! deseo adquirir la guía…"): cerrar, no interrogar */
+      if (/(deseo adquirir|quiero adquirir|quiero comprar|deseo comprar|me interesa comprar|la quiero|lo quiero|quiero pedir|quiero (el|la) (libro|guia))/.test(t) && cur) {
+        const g = gift(cur);
+        S.recommended = cur.handle; S.lastQ = S.city ? "closing" : "city";
+        const when = S.city ? ship() : "el envío es gratis a ciudades principales y llega en 1 a 3 días hábiles";
+        const ask2 = S.city ? (channel === "web" ? "¿Te llevo al pago seguro?" : "¿Te envío el link de pago o prefieres pagar contra entrega?") : "Solo dime a qué ciudad te la enviamos y te la separo de una vez 😊";
+        out.push({ text: `¡Excelente elección${nm()}! 🙌 ${T1(cur)} queda en ${price(cur)}${g ? `, con ${g} de obsequio` : ""}; ${when}.\n${ask2}`, products: [cur], chips: S.city ? close(cur) : Q.city.chips, action: channel === "web" ? { type: "add", handle: cur.handle } : undefined });
+        return out;
+      }
+      if (/(que|cual) edicion|ultima edicion|edicion (es|3|tres|nueva)|version mas reciente/.test(t)) {
+        const g = byH["guia-de-campo-aves-de-colombia"]; S.product = S.product || g.handle;
+        out.push(answerThenProbe(`Es la edición más reciente: sigue la taxonomía eBird/Clements de octubre de 2022 y trae QR con recursos que se actualizan en línea. La versión en inglés es la 4.ª edición.`, [g]));
+        return out;
+      }
       /* 2. acciones de compra */
       if (/te dejo mi numero|mi numero es|mi whatsapp/.test(t)) { out.push({ text: `¡Perfecto! Escríbelo aquí (10 dígitos, ej. 300 123 4567) 📲` }); return out; }
       if (/(agregala|agregalo|agregarla|agregarlo|al carrito|anadir)/.test(t) && cur) {
@@ -321,7 +351,7 @@
       if (I.updated.test(t)) { out.push(answerThenProbe(`Sí 🙌 La Guía de campo usa taxonomía eBird/Clements (octubre 2022) y la de Mamíferos registra las 553 especies conocidas a 2025.`)); return out; }
       if (I.english.test(t)) { const f = byH["guia-field-guide-to-the-birds-of-colombia"]; S.product = f.handle; out.push({ text: `¡Sí! Tenemos la **Field Guide to the Birds of Colombia** (${fmt(f.price)}), la misma referencia escrita en inglés. ¿Es para ti o para alguien que viene de afuera?`, products: [f], chips: ["Para mí", "Para un visitante"] }); S.lastQ = "who"; return out; }
       if (I.invoice.test(t)) { out.push({ text: `Sí, emitimos factura electrónica a persona o empresa (NIT); en el pago marcas “Necesito factura”. ¿La compra es para la empresa?`, chips: ["Sí, para empresa", "No, personal"] }); return out; }
-      if (I.store.test(t) && !I.shipping.test(t)) { out.push({ text: `Estamos en ${B.store.label} (${B.hours}). También puedes comprar aquí y recogerlo en 2 horas sin costo. ¿Te queda cerca o prefieres que te lo enviemos?`, chips: ["Lo recojo", "Envío a domicilio"] }); return out; }
+      if (I.store.test(t) && !I.shipping.test(t)) { out.push({ text: `Tenemos tiendas en ${(B.store.list || [B.store.label]).join(" y en ")} (${B.hours}). También puedes comprar aquí y recogerlo en 2 horas, o te lo enviamos gratis a ciudades principales. ¿En qué ciudad estás?`, chips: ["Bogotá", "Cali", "Otra ciudad"] }); S.lastQ = "city"; return out; }
       if (I.shipping.test(t) || (city && prevQ === "city")) {
         if (!S.city) { out.push({ text: `¡Enviamos a toda Colombia! A ciudades principales va gratis. ¿A qué ciudad sería? Así te digo la fecha exacta.`, chips: Q.city.chips }); S.lastQ = "city"; return out; }
         const info = `¡Perfecto! ${ship().charAt(0).toUpperCase() + ship().slice(1)} 🚚`; S.lastQ = "closing";

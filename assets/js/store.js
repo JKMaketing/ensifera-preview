@@ -95,7 +95,7 @@
     return { sub, disc: Math.round(disc), ship: ship.cost, shipLabel: ship.label, eta: ship.eta, total: Math.round(sub - disc + (ship.cost || 0)), items };
   }
   function shippingFor(city, method) {
-    if (method === "pickup") return { cost: 0, label: "Gratis · recoges en Cali", eta: "Listo en 2 horas" };
+    if (method === "pickup") return { cost: 0, label: "Gratis · recoges en tienda", eta: "Listo en 2 horas" };
     if (!city) return { cost: 0, label: "Incluido a ciudades principales", eta: P.etaMain };
     const main = P.mainCities.some((c) => norm(c) === norm(city) || norm(c).startsWith(norm(city) + ","));
     return main ? { cost: 0, label: "Incluido", eta: P.etaMain } : { cost: P.otherCityFee, label: fmt(P.otherCityFee), eta: P.etaOther };
@@ -461,7 +461,7 @@
       box.innerHTML = `<div class="panel"><h2>¿Dónde lo recibes?</h2><p class="hint">Escribe tu ciudad o municipio y lo encontramos entre los 1.100 de Colombia.</p>
         <div class="opt-cards" style="margin-bottom:18px">
           <label class="opt ${s.method === "home" ? "on" : ""}"><input type="radio" name="smeth" value="home" ${s.method === "home" ? "checked" : ""}><span class="oi">${icon("truck")}</span><span class="ot"><b>Envío a domicilio</b><small>Incluido en ciudades principales</small></span></label>
-          <label class="opt ${s.method === "pickup" ? "on" : ""}"><input type="radio" name="smeth" value="pickup" ${s.method === "pickup" ? "checked" : ""}><span class="oi">${icon("pin")}</span><span class="ot"><b>Recoger en tienda</b><small>Ensifera Nature, centro de Cali · listo en 2 h</small></span><span class="right">Gratis</span></label>
+          <label class="opt ${s.method === "pickup" ? "on" : ""}"><input type="radio" name="smeth" value="pickup" ${s.method === "pickup" ? "checked" : ""}><span class="oi">${icon("pin")}</span><span class="ot"><b>Recoger en tienda</b><small>Cali (San Antonio) o Bogotá (Hacienda Santa Bárbara) · listo en 2 h</small></span><span class="right">Gratis</span></label>
         </div>
         <div id="homeFields" ${s.method === "pickup" ? "hidden" : ""}><div class="fg">
           ${field("citySearch", "Ciudad o municipio", { span: "", val: s.city ? `${s.city}, ${s.dept}` : "", ph: "Ej: Palmira, Envigado, Leticia…", attrs: 'autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="cityList"', msg: "Elige tu municipio de la lista", after: '<div class="search-results" id="cityList" style="grid-template-columns:1fr;position:absolute;top:100%;left:0;right:0;z-index:5;margin-top:4px"></div>' })}
@@ -488,7 +488,7 @@
       box.innerHTML = `<div class="panel"><h2>¿Cómo quieres pagar?</h2><p class="hint">${icon("lock")} Pago procesado por pasarela certificada PCI-DSS. Ensifera nunca ve los datos de tu tarjeta.</p>
         <div class="opt-cards">${P.pay.map((m) => `<label class="opt ${co.p.method === m.id ? "on" : ""}"><input type="radio" name="pmeth" value="${m.id}" ${co.p.method === m.id ? "checked" : ""}><span class="oi">${icon(m.icon)}</span><span class="ot"><b>${m.label}${m.confirm ? ' <span class="flag">CONFIRMAR</span>' : ""}</b><small>${m.sub}</small></span></label>`).join("")}</div>
         <div class="panel" style="background:var(--paper);box-shadow:none;margin-top:18px;padding:16px">
-          <div class="sum-row"><span>Entrega</span><span>${co.s.method === "pickup" ? "Recoges en tienda · Cali" : esc(addrLine())}</span></div>
+          <div class="sum-row"><span>Entrega</span><span>${co.s.method === "pickup" ? "Recoges en tienda · Cali o Bogotá" : esc(addrLine())}</span></div>
           <div class="sum-row" style="margin-top:6px"><span>Llega</span><span>${co.s.method === "pickup" ? t.eta : etaText(!t.ship).replace("Si pides hoy, te llega ", "")}</span></div>
           <div class="sum-row" style="margin-top:6px"><span>A nombre de</span><span>${esc(co.c.fname + " " + co.c.lname)} · ${esc(co.c.phone)}</span></div>
         </div>
@@ -502,7 +502,7 @@
   }
   function addrLine() {
     const s = co.s;
-    if (s.method === "pickup") return "Recoger en tienda · Ensifera Nature, Cali";
+    if (s.method === "pickup") return "Recoger en tienda · Cali (Cra 5 # 3-76) o Bogotá (CC Hacienda Santa Bárbara, local A137)";
     const base = `${s.via || "Calle"} ${s.n1 || "…"} # ${s.n2 || "…"} – ${s.n3 || "…"}`;
     return [base, s.comp, s.barrio && "Barrio " + s.barrio, s.city, s.dept].filter(Boolean).join(", ");
   }

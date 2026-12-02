@@ -11,10 +11,11 @@ window.BRAND = {
   whatsappLabel: "+57 300 000 0000",       // confirm:true
   store: {
     city: "Cali",
-    label: "Ensifera Nature · Centro de Cali (Valle del Cauca)",
+    label: "Cali: Cra 5 # 3-76, San Antonio · Bogotá: CC Hacienda Santa Bárbara, local A137",   // real (respuestas de los asesores en MBS)
     mapsQuery: "Ensifera Nature Cali",
+    list: ["Cali · Cra 5 # 3-76, barrio San Antonio", "Bogotá · CC Hacienda Santa Bárbara, local A137"],
   },
-  hours: "Lun a Vie 8:00–18:00 · Sáb 8:00–12:30 · Dom y festivos: Ensi",   // real (mensaje automático de MBS)
+  hours: "Lun a Vie 8:00–18:00 · Sáb 8:00–12:30",   // real (mensaje automático de MBS)
   google: { rating: 4.9, count: 18, place: "Ensifera Nature" },
   claims: [
     { n: 35000, suffix: "+", label: "ejemplares vendidos de la Guía de campo" },
@@ -34,7 +35,8 @@ window.POLICY = {
   comboDiscount: 0.10,       // confirm:true — 10% en el segundo producto del combo
   giftWrap: 0,               // confirm:true — empaque de regalo sin costo
   pickup: [
-    { id: "cali", label: "Recoger en tienda · Ensifera Nature, Cali", eta: "Listo en 2 horas" },
+    { id: "cali", label: "Recoger en tienda · Cali (Cra 5 # 3-76, San Antonio)", eta: "Listo en 2 horas" },
+    { id: "bogota", label: "Recoger en tienda · Bogotá (CC Hacienda Santa Bárbara, local A137)", eta: "Listo en 2 horas" },
   ],
   pay: [
     { id: "wompi", label: "Tarjeta crédito / débito", sub: "Visa · Mastercard · Amex · Diners", icon: "card" },
@@ -49,7 +51,7 @@ window.POLICY = {
 /* Fichas enriquecidas de los productos que más conversan (reportes de pauta jul-2026). */
 window.KB = {
   "guia-de-campo-aves-de-colombia": {
-    alias: ["guia de campo", "guia aves de colombia", "mcmullan", "guia de aves", "biblia de los pajaros", "guia de las aves de colombia", "guias de aves"],
+    alias: ["guia de campo", "guia aves de colombia", "mcmullan", "guia de aves", "biblia de los pajaros", "guia de las aves de colombia", "guias de aves", "libro de las aves de colombia", "aves de colombia"],
     persona: ["campo", "ciencia", "regalo"],
     hook: "La guía que no puede faltar en tu salida de pajareo.",
     bullets: ["+35.000 ejemplares vendidos", "≈2.100 especies · 528 páginas", "+5.000 ilustraciones y ~2.000 mapas", "Taxonomía eBird/Clements (oct. 2022)", "Nombres en español, inglés y científico", "QR con recursos digitales"],
@@ -207,6 +209,10 @@ window.ADVISOR_INSIGHTS = {
     "La ficha-plantilla se responde con “Muchas gracias” y la conversación se enfría hasta el día siguiente",
     "Se envía el catálogo en PDF sin preguntar qué busca el cliente",
     "Cliente que comparaba con la guía de Ayerbe se fue sin que nadie preguntara qué le gustaba de esas ilustraciones",
+    "Clientes con intención alta (“Hola! deseo adquirir la guía…”, mensaje del anuncio) reciben la ficha + “¿desde qué ciudad?” y quedan en Visto: se les hace trabajar en vez de cerrar",
+    "El seguimiento es “¿sigues con nosotros?”, sin aportar nada nuevo que reactive la conversación",
+    "Llegan extranjeros que escriben en inglés y solo reciben el saludo automático en español",
+    "Mensaje automático de bienvenida + saludo del asesor + ficha = 3 mensajes antes de responder la pregunta real (“¿tienen punto físico?”)",
   ],
 };
 for (const [h, pr] of Object.entries(window.PROMOS)) { const p = (window.CATALOG || []).find((x) => x.handle === h); if (p) { p.compare = pr.compare; p.price = pr.price; } }
