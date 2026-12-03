@@ -56,3 +56,4 @@
 @media (max-width:860px){
   .ensi-hello{max-width:min(210px,62vw);font-size:.8rem;line-height:1.35;padding:10px 28px 10px 12px;right:14px;bottom:84px}
 }
+@media (max-width:860px){ .ensi-hello{max-width:min(160px,46vw);padding:8px 26px 8px 12px} }

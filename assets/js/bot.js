@@ -1194,7 +1194,9 @@
   $("#ensiHello").onclick = () => open();
   // saludo proactivo contextual
   // se oculta sola a los 9 s (sigue disponible en el botón de Ensi) para no tapar contenido
-  const hello = () => { if (!opened && !sessionStorage.getItem("ens_hello")) { $("#ensiHello").hidden = false; clearTimeout(hello.t); hello.t = setTimeout(() => { if (!opened) $("#ensiHello").hidden = true; }, 9000); } };
+  // en móvil, una etiqueta corta junto al botón (no tapa botones de la página)
+  const helloShort = () => { if (innerWidth < 860) $("#ensiHelloText").textContent = "¿Te ayudo? 🐦"; };
+  const hello = () => { if (!opened && !sessionStorage.getItem("ens_hello")) { helloShort(); $("#ensiHello").hidden = false; clearTimeout(hello.t); hello.t = setTimeout(() => { if (!opened) $("#ensiHello").hidden = true; }, 9000); } };
   const onS = () => { if (scrollY > innerHeight * 0.8) { removeEventListener("scroll", onS); setTimeout(hello, 1200); } };
   addEventListener("scroll", onS, { passive: true });
   setTimeout(hello, 20000);
@@ -1206,7 +1208,7 @@
       if (opened || sessionStorage.getItem("ens_nudge_" + h)) return;
       sessionStorage.setItem("ens_nudge_" + h, 1);
       const p = byH[h];
-      $("#ensiHelloText").textContent = `¿Dudas con “${p.title.length > 34 ? p.title.slice(0, 32) + "…" : p.title}”? Te respondo en segundos 🐦`;
+      $("#ensiHelloText").textContent = `¿Dudas con “${p.title.length > 34 ? p.title.slice(0, 32) + "…" : p.title}”? Te respondo en segundos 🐦`; helloShort();
       $("#ensiHello").hidden = false; ctx = { product: h };
     },
   };
