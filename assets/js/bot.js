@@ -1193,7 +1193,8 @@
   $(".ensi-x").onclick = (e) => { e.stopPropagation(); $("#ensiHello").hidden = true; sessionStorage.setItem("ens_hello", 1); };
   $("#ensiHello").onclick = () => open();
   // saludo proactivo contextual
-  const hello = () => { if (!opened && !sessionStorage.getItem("ens_hello")) $("#ensiHello").hidden = false; };
+  // se oculta sola a los 9 s (sigue disponible en el botón de Ensi) para no tapar contenido
+  const hello = () => { if (!opened && !sessionStorage.getItem("ens_hello")) { $("#ensiHello").hidden = false; clearTimeout(hello.t); hello.t = setTimeout(() => { if (!opened) $("#ensiHello").hidden = true; }, 9000); } };
   const onS = () => { if (scrollY > innerHeight * 0.8) { removeEventListener("scroll", onS); setTimeout(hello, 1200); } };
   addEventListener("scroll", onS, { passive: true });
   setTimeout(hello, 20000);

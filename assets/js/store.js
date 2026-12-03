@@ -190,7 +190,7 @@
 
     <section class="story" id="story">
       <div class="wrap story-inner">
-        <div class="story-sticky"><img class="book3d" id="book3d" src="assets/img/ui/libro-abierto.webp" alt="Páginas interiores de la Guía de campo de las Aves de Colombia" loading="lazy" width="1100" height="825"><div class="story-dots" id="storyDots"><i class="on"></i><i></i><i></i></div></div>
+        <div class="story-sticky"><div class="book-stage" id="bookStage"><img class="book3d" id="book3d" src="assets/img/ui/libro-abierto.webp" alt="Páginas interiores de la Guía de campo de las Aves de Colombia" loading="lazy" width="1100" height="825"><img class="book-front" id="bookFront" src="assets/img/ui/libro-frontal.webp" srcset="assets/img/ui/libro-frontal-s.webp 700w, assets/img/ui/libro-frontal.webp 1100w" sizes="(max-width:860px) 86vw, 560px" alt="" aria-hidden="true" loading="lazy" width="1100" height="998"></div><div class="story-dots" id="storyDots"><i class="on"></i><i></i><i></i></div></div>
         <div class="story-steps">
           <div class="step"><span class="eyebrow on-dark">Por dentro de la guía</span><div class="num">2.100</div><h3>especies de aves, en una sola guía</h3><p>La Guía de campo de las Aves de Colombia reúne en 528 páginas lo que necesitas para reconocer las especies del país, saber dónde están y entender cómo viven.</p></div>
           <div class="step"><div class="num">5.000+</div><h3>ilustraciones a mano de Miles McMullan</h3><p>Machos, hembras, juveniles y aves en vuelo. Siluetas de referencia e índices rápidos por familia para identificar en segundos, aun sin señal.</p></div>
@@ -742,8 +742,13 @@ Te avisaremos por aquí cuando salga con su número de guía. ¿Alguna duda? Res
       const y = scrollY;
       $("#hdr").classList.toggle("scrolled", y > 10);
       const hm = $("#heroMedia"); if (hm && y < innerHeight * 1.2 && !REDUCED) hm.style.transform = `translate3d(0,${y * 0.22}px,0) scale(${1 + y * 0.0002})`;
-      const st = $("#story"), bk = $("#book3d");
-      if (st && bk) { const r = st.getBoundingClientRect(); const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight))); bk.style.setProperty("--p", p.toFixed(3)); }
+      const st = $("#story"), bk = $("#bookStage");
+      if (st && bk) {
+        const r = st.getBoundingClientRect(); const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
+        // --p: giro del libro en ángulo · --q: transición al libro abierto y frontal (completa al 85% de la sección y se mantiene)
+        const q = Math.min(1, Math.max(0, (p - 0.5) / 0.35));
+        bk.style.setProperty("--p", p.toFixed(3)); bk.style.setProperty("--q", q.toFixed(3));
+      }
       ticking = false;
     });
   }
@@ -764,6 +769,9 @@ Te avisaremos por aquí cuando salga con su número de guía. ¿Alguna duda? Res
     document.body.classList.toggle("is-pdp", parts[0] === "p");
     app.innerHTML = html; app.classList.remove("entering"); if (window.__routed) { void app.offsetWidth; app.classList.add("entering"); } window.__routed = true;
     after && after();
+    // en la ficha (móvil), el botón de Ensi se aparta mientras los botones de compra están a la vista
+    if (window.__buyObs) window.__buyObs.disconnect(); document.body.classList.remove("buybox-in");
+    if ($("#buyBox")) { window.__buyObs = new IntersectionObserver(([e]) => document.body.classList.toggle("buybox-in", e.isIntersecting), { rootMargin: "0px 0px -40px 0px" }); window.__buyObs.observe($("#buyBox")); }
     initReveal();
     const scrollTarget = sessionStorage.getItem("ens_scroll_to");
     if (scrollTarget && $("#" + scrollTarget)) { sessionStorage.removeItem("ens_scroll_to"); setTimeout(() => $("#" + scrollTarget).scrollIntoView({ behavior: "smooth" }), 80); }

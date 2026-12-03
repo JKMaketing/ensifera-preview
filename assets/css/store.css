@@ -179,7 +179,11 @@ h2.title{font-size:clamp(1.8rem,3.6vw,2.9rem);font-weight:800;margin:.35em 0 .3e
 .story{background:var(--forest);color:var(--cream);position:relative}
 .story-inner{display:grid;grid-template-columns:1fr 1fr;gap:40px}
 .story-sticky{position:sticky;top:90px;height:calc(100vh - 120px);display:grid;place-items:center}
-.book3d{width:min(560px,100%);transform:perspective(1200px) rotateX(calc(18deg - var(--p,0)*18deg)) rotateZ(calc(-8deg + var(--p,0)*8deg)) scale(calc(.82 + var(--p,0)*.18));transition:transform .1s linear;filter:drop-shadow(0 40px 50px rgba(0,0,0,.45))}
+.book-stage{display:grid;place-items:center;width:min(560px,100%)}
+.book-stage>img{grid-area:1/1;max-width:100%;height:auto}
+.book3d{width:100%;opacity:calc(1 - var(--q,0)*2.2);transform:perspective(1200px) rotateX(calc(18deg - var(--p,0)*18deg)) rotateZ(calc(-8deg + var(--p,0)*8deg)) scale(calc(.82 + var(--p,0)*.18));transition:transform .1s linear,opacity .15s linear;filter:drop-shadow(0 40px 50px rgba(0,0,0,.45))}
+/* final: abierto y frontal (sin rotación ni perspectiva cuando --q = 1) */
+.book-front{width:100%;opacity:var(--q,0);transform:perspective(1200px) rotateX(calc((1 - var(--q,0))*16deg)) scale(calc(.9 + var(--q,0)*.1));transition:transform .1s linear,opacity .15s linear;filter:drop-shadow(0 30px 40px rgba(0,0,0,.35))}
 .story-steps{padding:16vh 0}
 .step{min-height:62vh;display:flex;flex-direction:column;justify-content:center;opacity:.25;transition:opacity .5s}
 .step.on{opacity:1}
@@ -440,8 +444,23 @@ h2.title{font-size:clamp(1.8rem,3.6vw,2.9rem);font-weight:800;margin:.35em 0 .3e
 body.hide-flags .flag{display:none}
 
 /* exit intent */
-.exit-card{padding:26px;text-align:center;display:grid;gap:12px}
-.exit-card img{width:120px;margin:0 auto;border-radius:14px}
+.exit-card{padding:26px;text-align:center;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+/* .f ocupa 6 columnas en el checkout: dentro del modal todo va en una sola columna */
+.exit-card>*{grid-column:1/-1;min-width:0}
+.exit-card img{width:120px;height:auto;margin:0 auto;border-radius:14px}
+.exit-card h3{margin:0;font-size:1.3rem;line-height:1.2}
+.exit-card .f{text-align:left}
+.exit-card .prefix input{flex:1;min-width:0}
+.exit-card .link{justify-self:center;padding:6px 10px}
+.modal-card{max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
+@media (max-width:560px){
+  /* en móvil: hoja inferior, fácil de usar con el pulgar */
+  .modal{place-items:end center;padding:0}
+  .modal-card{width:100%;border-radius:22px 22px 0 0;transform:translateY(40px)}
+  .exit-card{padding:22px 18px calc(18px + env(safe-area-inset-bottom));gap:10px}
+  .exit-card img{width:92px}
+  .exit-card h3{font-size:1.18rem}
+}
 
 /* page transitions */
 #app{min-height:60vh}
@@ -539,10 +558,19 @@ body.hide-flags .flag{display:none}
 .story-dots i.on{width:22px;border-radius:6px;background:var(--leaf)}
 @media (max-width:860px){
   .story-sticky{position:sticky;top:68px;z-index:3;height:auto;display:flex;flex-direction:column;align-items:center;padding:18px 0 12px;background:var(--forest);box-shadow:0 14px 24px -12px rgba(0,0,0,.45)}
-  .book3d{width:auto;height:auto;max-width:86%;max-height:34vh;object-fit:contain;transform:rotate(calc(-3deg + var(--p,0)*6deg)) translateY(calc((1 - var(--p,0))*8px));transition:transform .25s linear;filter:drop-shadow(0 18px 22px rgba(0,0,0,.4))}
+  .book-stage{width:auto;max-width:86%}
+  .book3d,.book-front{width:auto;height:auto;max-width:100%;max-height:34vh;object-fit:contain}
+  .book3d{transform:rotate(calc(-3deg + var(--p,0)*6deg)) translateY(calc((1 - var(--p,0))*8px));transition:transform .25s linear,opacity .2s linear;filter:drop-shadow(0 18px 22px rgba(0,0,0,.4))}
+  .book-front{transform:scale(calc(.94 + var(--q,0)*.06));transition:transform .25s linear,opacity .2s linear;filter:drop-shadow(0 16px 20px rgba(0,0,0,.35))}
   .story-dots{display:flex}
   .story-steps{position:relative;z-index:1;padding:10px 0 40px}
   .step{min-height:auto;padding:34px 0;background:none;opacity:.3}
   .step.on{opacity:1}
   .step .num{font-size:2.8rem}
+}
+
+/* ficha en móvil: el botón y la burbuja de Ensi no tapan "Agregar al carrito" / "Comprar ahora" */
+.ensi-fab,.ensi-hello{transition:opacity .25s,transform .25s}
+@media (max-width:860px){
+  body.is-pdp.buybox-in .ensi-fab,body.is-pdp.buybox-in .ensi-hello{opacity:0;transform:scale(.8);pointer-events:none}
 }
